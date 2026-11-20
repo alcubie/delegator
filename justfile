@@ -46,6 +46,16 @@ test: install-test analytics-contract-check
 analytics-contract-check:
     python3 scripts/check-analytics-contract.py
 
+# The test needs PyYAML, which MkDocs installs. Run it with the interpreter in
+# the shebang of the mkdocs command, so no separate PyYAML install is needed.
+[script("sh")]
+release-test:
+    set -eu
+    mkdocs_path=$(command -v {{ MKDOCS }})
+    python=$(head -n 1 "$mkdocs_path" | sed -n 's/^#![[:space:]]*//p')
+    test -n "$python" || { echo "{{ MKDOCS }} has no interpreter in its shebang." >&2; exit 1; }
+    $python scripts/test-release.py
+
 # Run only tagged TestIntegration tests. These use real agents and cost time
 
 # and money; check compiles them without execution, while release runs them.
@@ -255,7 +265,7 @@ coverhtml: cover
     go tool cover -html=coverage.out -o coverage.html
     @echo "open coverage.html"
 
-check: install-test archivecheck fmtcheck vet lint covercheck docs-check analytics-contract-check
+check: install-test archivecheck fmtcheck vet lint covercheck docs-check analytics-contract-check release-test
     python3 scripts/test-integration-output.py
 
 clean:
