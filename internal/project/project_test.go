@@ -19,6 +19,123 @@ func initRepo(t *testing.T, dir string) {
 	}
 }
 
+func useIdentity(t *testing.T) {
+	t.Helper()
+	t.Setenv("GIT_AUTHOR_NAME", "Test")
+	t.Setenv("GIT_AUTHOR_EMAIL", "test@example.com")
+	t.Setenv("GIT_COMMITTER_NAME", "Test")
+	t.Setenv("GIT_COMMITTER_EMAIL", "test@example.com")
+}
+
+func withoutIdentity(t *testing.T) {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "user.useConfigOnly")
+	t.Setenv("GIT_CONFIG_VALUE_0", "true")
+	for _, name := range []string{"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL"} {
+		t.Setenv(name, "")
+		os.Unsetenv(name)
+	}
+}
+
+func committedFiles(t *testing.T, dir string) string {
+	t.Helper()
+	out, err := Command(dir, "ls-tree", "-r", "--name-only", "HEAD").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func writeFile(t *testing.T, dir, name, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestInitMakesAFolderARepositoryWithEveryFileCommitted(t *testing.T) {
+	useIdentity(t)
+	dir := t.TempDir()
+	writeFile(t, dir, "a.txt", "a")
+	writeFile(t, dir, "skip.log", "x")
+	writeFile(t, dir, ".gitignore", "*.log\n")
+
+	if err := Init(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := committedFiles(t, dir); got != ".gitignore\na.txt" {
+		t.Errorf("committed files = %q", got)
+	}
+	subject, err := Command(dir, "log", "-1", "--format=%s").Output()
+	if err != nil || strings.TrimSpace(string(subject)) != "Initial commit" {
+		t.Errorf("subject = %q, %v", subject, err)
+	}
+}
+
+func TestInitCommitsAnEmptyFolderEmpty(t *testing.T) {
+	useIdentity(t)
+	dir := t.TempDir()
+	if err := Init(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := committedFiles(t, dir); got != "" {
+		t.Errorf("committed files = %q, want none", got)
+	}
+}
+
+func TestInitCommitsARepositoryWithoutACommit(t *testing.T) {
+	useIdentity(t)
+	dir := t.TempDir()
+	initRepo(t, dir)
+	writeFile(t, dir, "a.txt", "a")
+	if err := Init(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := committedFiles(t, dir); got != "a.txt" {
+		t.Errorf("committed files = %q", got)
+	}
+}
+
+func TestInitLeavesARepositoryWithACommitAsItIs(t *testing.T) {
+	useIdentity(t)
+	dir := t.TempDir()
+	initRepo(t, dir)
+	if err := Init(dir); err != nil {
+		t.Fatal(err)
+	}
+	before, err := FirstCommit(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, dir, "new.txt", "n")
+	withoutIdentity(t)
+	if err := Init(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := committedFiles(t, dir); got != "" {
+		t.Errorf("committed files = %q, want none", got)
+	}
+	if after, _ := FirstCommit(dir); after != before {
+		t.Errorf("first commit = %s, want %s", after, before)
+	}
+}
+
+func TestInitRefusesWithoutAnIdentityAndLeavesTheFolderUntouched(t *testing.T) {
+	withoutIdentity(t)
+	dir := t.TempDir()
+	writeFile(t, dir, "a.txt", "a")
+	if err := Init(dir); !errors.Is(err, ErrNoGitIdentity) {
+		t.Fatalf("err = %v, want %v", err, ErrNoGitIdentity)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".git")); !os.IsNotExist(err) {
+		t.Errorf(".git stat err = %v, want not exist", err)
+	}
+}
+
 func TestRootFindsTheRoot(t *testing.T) {
 	dir := t.TempDir()
 	initRepo(t, dir)

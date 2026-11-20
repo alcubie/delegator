@@ -43,6 +43,9 @@ var ErrWorktreeDirty = errors.New("the worktree has uncommitted changes")
 // ErrNotARepository shows that the path is not under git version control.
 var ErrNotARepository = errors.New("the directory is not under git version control")
 
+// ErrNoGitIdentity shows that Git cannot name the author of a commit.
+var ErrNoGitIdentity = errors.New("git cannot name the author of a commit")
+
 // gitEnv lists variables that override repository selection. Strip them
 // before using git -C: hooks can set GIT_DIR and GIT_INDEX_FILE to relative
 // paths that become invalid in another directory.
@@ -394,5 +397,43 @@ func RemoveWorktree(root, path string, force bool) error {
 		args = append(args, "--force")
 	}
 	_, err := gitOutput(root, append(args, path)...)
+	return err
+}
+
+// Init makes dir a repository with a commit. It runs git init in a directory
+// outside version control, and commits every file that .gitignore leaves in
+// when the repository has no commit. A repository with a commit is left as it
+// is. It returns ErrNoGitIdentity, before it changes anything, when a change
+// needs a commit and Git cannot name its author.
+func Init(dir string) error {
+	root, err := Root(dir)
+	notRepository := errors.Is(err, ErrNotARepository)
+	switch {
+	case notRepository:
+		root = dir
+	case err != nil:
+		return err
+	default:
+		if _, err := FirstCommit(root); err == nil {
+			return nil
+		} else if !errors.Is(err, ErrNoCommit) {
+			return err
+		}
+	}
+	if _, err := gitOutput(root, "var", "GIT_AUTHOR_IDENT"); err != nil {
+		if errors.Is(err, exec.ErrNotFound) {
+			return ErrGitNotOnPath
+		}
+		return ErrNoGitIdentity
+	}
+	if notRepository {
+		if _, err := gitOutput(root, "init"); err != nil {
+			return err
+		}
+	}
+	if _, err := gitOutput(root, "add", "-A"); err != nil {
+		return err
+	}
+	_, err = gitOutput(root, "commit", "--allow-empty", "-m", "Initial commit")
 	return err
 }

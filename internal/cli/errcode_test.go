@@ -46,6 +46,7 @@ var namedErrors = map[string]error{
 	"ErrBranchExists":             project.ErrBranchExists,
 	"ErrWorktreeDirty":            project.ErrWorktreeDirty,
 	"ErrNotARepository":           project.ErrNotARepository,
+	"ErrNoGitIdentity":            project.ErrNoGitIdentity,
 	"ErrNewerDatabase":            store.ErrNewerDatabase,
 	"ErrInvalidAgent":             store.ErrInvalidAgent,
 	"ErrSelfDependency":           store.ErrSelfDependency,
