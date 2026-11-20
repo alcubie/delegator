@@ -56,6 +56,13 @@ release-test:
     test -n "$python" || { echo "{{ MKDOCS }} has no interpreter in its shebang." >&2; exit 1; }
     $python scripts/test-release.py
 
+# Print the CHANGELOG.md section of a tag, without its heading.
+changelog-section tag:
+    python3 scripts/changelog-section.py "{{ tag }}"
+
+changelog-test:
+    python3 scripts/test-changelog-section.py
+
 # Run only tagged TestIntegration tests. These use real agents and cost time
 
 # and money; check compiles them without execution, while release runs them.
@@ -265,7 +272,7 @@ coverhtml: cover
     go tool cover -html=coverage.out -o coverage.html
     @echo "open coverage.html"
 
-check: install-test archivecheck fmtcheck vet lint covercheck docs-check analytics-contract-check release-test
+check: install-test archivecheck fmtcheck vet lint covercheck docs-check analytics-contract-check release-test changelog-test
     python3 scripts/test-integration-output.py
 
 clean:
