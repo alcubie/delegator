@@ -774,6 +774,7 @@ type Ticket struct {
 	Branch   string
 	Session  string
 	Commit   string
+	Base     string
 
 	// Created is the timestamp of the ticket's initial history entry.
 	Created time.Time
@@ -820,7 +821,7 @@ func ticket(q querier, id int64) (Ticket, error) {
 		       COALESCE(projects.name, ''), projects.archived_at,
 		       tickets.title, tickets.status,
 		       COALESCE(tickets.position, 0), COALESCE(tickets.branch, ''),
-		       COALESCE(tickets.session, ''), COALESCE(tickets.commit_id, ''),
+		       COALESCE(tickets.session, ''), COALESCE(tickets.commit_id, ''), COALESCE(tickets.base_commit, ''),
 		       `+createdTime+`, `+acceptedTime+`, `+lastChange+`
 		FROM tickets
 		JOIN projects ON projects.id = tickets.project_id
@@ -828,7 +829,7 @@ func ticket(q querier, id int64) (Ticket, error) {
 		&t.ID, &t.Project.ID, &t.Project.Path, &t.Project.DefaultBranch,
 		&t.Project.Name, timeColumn{&t.Project.ArchivedAt},
 		&t.Title, &t.Status, &t.Position, &t.Branch,
-		&t.Session, &t.Commit,
+		&t.Session, &t.Commit, &t.Base,
 		timeColumn{&t.Created}, timeColumn{&t.Accepted}, timeColumn{&t.Changed})
 	if errors.Is(err, sql.ErrNoRows) {
 		return Ticket{}, fmt.Errorf("%w: %d", ErrNoTicket, id)
@@ -1597,6 +1598,9 @@ func (s *Store) Cancel(id, runID int64) error {
 // FinishTicket records a commit and moves Running or Failed tickets to Ready.
 // This allows a failed session resumed with dg chat to finish.
 //
+// The base is the merge base of the commit and the default branch. An empty
+// base stores NULL, and a second finish replaces the stored one.
+//
 // A non-empty session replaces the ticket's session, for an agent that
 // finishes under a session other than the one it started with. An empty
 // session leaves the stored one alone.
@@ -1609,7 +1613,7 @@ func (s *Store) Cancel(id, runID int64) error {
 // conflict_run_base, so a conflict check that ran against the previous commit
 // neither skips the new one as already checked nor leaves its verdict behind,
 // and a conflict run for the previous commit doesn't stop one for the new.
-func (s *Store) FinishTicket(id int64, commit, session string) error {
+func (s *Store) FinishTicket(id int64, commit, base, session string) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -1626,7 +1630,7 @@ func (s *Store) FinishTicket(id int64, commit, session string) error {
 		}
 	}
 	if _, err := tx.Exec(
-		"UPDATE tickets SET commit_id = ?, checked_base_commit = NULL, checked_merges_cleanly = NULL, conflict_run_base = NULL WHERE id = ?", commit, id,
+		"UPDATE tickets SET commit_id = ?, base_commit = NULLIF(?, ''), checked_base_commit = NULL, checked_merges_cleanly = NULL, conflict_run_base = NULL WHERE id = ?", commit, base, id,
 	); err != nil {
 		return err
 	}

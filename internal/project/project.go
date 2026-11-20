@@ -295,6 +295,28 @@ func MergesCleanly(root, revision, into string) (bool, error) {
 	return false, err
 }
 
+// MergeBase returns the best common ancestor of revision and the branch named
+// by into, or the empty string when the two share no history.
+func MergeBase(root, revision, into string) (string, error) {
+	out, err := gitOutput(root, "merge-base", into, revision)
+	if err == nil {
+		return out, nil
+	}
+	if errors.Is(err, exec.ErrNotFound) {
+		return "", ErrGitNotOnPath
+	}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
+		for _, name := range []string{into, revision} {
+			if _, err := ResolveCommit(root, name); err != nil {
+				return "", err
+			}
+		}
+		return "", nil
+	}
+	return "", err
+}
+
 // RequireCleanWorktree checks tracked changes and all non-ignored untracked
 // files. Git reports inspection failures separately from a dirty result.
 func RequireCleanWorktree(path string) error {
