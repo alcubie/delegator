@@ -48,7 +48,6 @@ jobs:
           python -m pip install --requirement docs/requirements.txt
       - name: Normal checks, committed CLI reference, and documentation site
         run: |
-          python3 scripts/test-release.py
           just check
       - name: Build and validate all release targets
         env:

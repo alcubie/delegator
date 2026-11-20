@@ -171,7 +171,7 @@ Confirm both Windows matrix jobs pass. Download `release-assets` from the run
 within seven days; inspect the ten files listed below, including nonempty
 `install.sh` and `install.ps1` matching the selected commit byte for byte. The
 checksum file must still have seven archive entries. A dry run does not exercise
-GitHub draft upload/download; `python3 scripts/test-release.py` exercises that
+GitHub draft upload/download; `just release-test` (part of `just check`) exercises that
 publication script with controlled assets and failures.
 
 Locally, run:
