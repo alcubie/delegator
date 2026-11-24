@@ -320,20 +320,20 @@ func MergeBase(root, revision, into string) (string, error) {
 	return "", err
 }
 
-// Names builds every name that an instance of Delegator writes into a project
+// InstanceNames builds every name that an instance of Delegator writes into a project
 // repository. Each name carries the key of the instance, so that two data
 // directories at work in one repository never write the same name.
-type Names struct {
+type InstanceNames struct {
 	instance string
 }
 
-// NamesFor returns the names of the instance with the given key.
-func NamesFor(instance string) Names {
-	return Names{instance: instance}
+// ForInstance returns the names of the instance with the given key.
+func ForInstance(instance string) InstanceNames {
+	return InstanceNames{instance: instance}
 }
 
 // TicketRef returns the ref that keeps the finished commit of a ticket.
-func (n Names) TicketRef(id int64) string {
+func (n InstanceNames) TicketRef(id int64) string {
 	return fmt.Sprintf("refs/delegator/%s/tickets/%d", n.instance, id)
 }
 

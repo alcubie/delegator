@@ -79,7 +79,7 @@ func ticketRef(t *testing.T, s *store.Store, id int64) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return project.NamesFor(instance).TicketRef(id)
+	return project.ForInstance(instance).TicketRef(id)
 }
 
 // landConflictingChange changes the file that the work of the ticket changes on

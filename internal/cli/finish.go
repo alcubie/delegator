@@ -102,7 +102,7 @@ func finishCommand(dataDir *string, cfg *config.Config, commandPath string) *cob
 				if err != nil {
 					return err
 				}
-				ref := project.NamesFor(instance).TicketRef(id)
+				ref := project.ForInstance(instance).TicketRef(id)
 				if err := project.KeepCommit(ticket.Project.Path, ref, commit); err != nil {
 					return err
 				}
