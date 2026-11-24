@@ -27,6 +27,9 @@ const (
 	codeProjectArchived
 	codeCommitConflicts
 	codeDefaultBranchHoldsCommit
+	codeGitIdentityNeedsInit
+	codeGitIdentityPair
+	codeGitIdentityValue
 )
 
 const (
@@ -73,6 +76,9 @@ var errorCodes = map[error]int{
 	errNoProjectName:                  codeNoProjectName,
 	errProjectNameLineBreak:           codeProjectNameLineBreak,
 	errProjectNameAndClear:            codeProjectNameAndClear,
+	errGitIdentityNeedsInit:           codeGitIdentityNeedsInit,
+	errGitIdentityPair:                codeGitIdentityPair,
+	errGitIdentityValue:               codeGitIdentityValue,
 	errProjectArchived:                codeProjectArchived,
 	errCommitConflicts:                codeCommitConflicts,
 	errDefaultBranchHoldsCommit:       codeDefaultBranchHoldsCommit,
