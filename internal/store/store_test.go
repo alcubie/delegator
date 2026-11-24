@@ -3584,7 +3584,7 @@ func TestReconcileAsksAboutTheRunOfEachTicketInRunning(t *testing.T) {
 	}
 	// Only the first ticket is still running; ready and never-claimed
 	// tickets need no probe.
-	if err := s.FinishTicket(ids[1], "abc123", ""); err != nil {
+	if err := s.FinishTicket(ids[1], "abc123", "", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -3812,7 +3812,7 @@ func TestFinishTicketOnARunningTicket(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := s.FinishTicket(fourth, "abc1234", ""); err != nil {
+	if err := s.FinishTicket(fourth, "abc1234", "", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -3852,7 +3852,7 @@ func TestFinishTicketOnAFailedTicket(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := s.FinishTicket(fourth, "abc1234", ""); err != nil {
+	if err := s.FinishTicket(fourth, "abc1234", "", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -3880,13 +3880,13 @@ func TestFinishTicketOnAFailedTicket(t *testing.T) {
 // or transition history.
 func TestFinishTicketOnAReadyTicketReplacesTheCommit(t *testing.T) {
 	s, ids := threeReady(t)
-	if err := s.FinishTicket(ids[1], "abc1234", ""); err != nil {
+	if err := s.FinishTicket(ids[1], "abc1234", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	position := ticketPosition(t, s, "ready_position", ids[1])
 	history := steps(t, s, ids[1])
 
-	if err := s.FinishTicket(ids[1], "def5678", ""); err != nil {
+	if err := s.FinishTicket(ids[1], "def5678", "", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -3917,7 +3917,7 @@ func TestFinishTicketOnAReadyTicketReplacesTheCommit(t *testing.T) {
 func TestFinishTicketRecordsANewSession(t *testing.T) {
 	s, id := claimedWithSession(t, "before-the-fork")
 
-	if err := s.FinishTicket(id, "abc1234", "after-the-fork"); err != nil {
+	if err := s.FinishTicket(id, "abc1234", "", "after-the-fork"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -3933,7 +3933,7 @@ func TestFinishTicketRecordsANewSession(t *testing.T) {
 func TestFinishTicketWithNoSessionKeepsTheStoredOne(t *testing.T) {
 	s, id := claimedWithSession(t, "the-session")
 
-	if err := s.FinishTicket(id, "abc1234", ""); err != nil {
+	if err := s.FinishTicket(id, "abc1234", "", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -3952,7 +3952,7 @@ func TestFinishTicketFromAnInvalidStateKeepsTheSession(t *testing.T) {
 	s, id := claimedWithSession(t, "before-the-fork")
 	setStatus(t, s, id, Cancelled)
 
-	err := s.FinishTicket(id, "abc1234", "after-the-fork")
+	err := s.FinishTicket(id, "abc1234", "", "after-the-fork")
 	if !errors.Is(err, ErrInvalidTicketStateChange) {
 		t.Fatalf("err = %v, want ErrInvalidTicketStateChange", err)
 	}
@@ -3974,7 +3974,7 @@ func TestFinishTicketFromAnInvalidState(t *testing.T) {
 				setStatus(t, s, id, status)
 			}
 
-			err := s.FinishTicket(id, "abc1234", "")
+			err := s.FinishTicket(id, "abc1234", "", "")
 			if !errors.Is(err, ErrInvalidTicketStateChange) {
 				t.Fatalf("err = %v, want ErrInvalidTicketStateChange", err)
 			}
@@ -4078,5 +4078,41 @@ func TestAllTicketsOfAProjectThatHasNone(t *testing.T) {
 	}
 	if len(all) != 0 {
 		t.Errorf("AllTickets gives %d tickets for a path that no project holds, want none", len(all))
+	}
+}
+
+func TestFinishTicketStoresTheBaseAndReplacesItOnASecondFinish(t *testing.T) {
+	s, ids := threeReady(t)
+	if err := s.FinishTicket(ids[1], "abc1234", "base111", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.FinishTicket(ids[1], "def5678", "base222", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	ticket, err := s.Ticket(ids[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ticket.Base != "base222" {
+		t.Errorf("base = %q, want base222", ticket.Base)
+	}
+}
+
+func TestFinishTicketWithoutABaseStoresNull(t *testing.T) {
+	s, ids := threeReady(t)
+	if err := s.FinishTicket(ids[1], "abc1234", "base111", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.FinishTicket(ids[1], "def5678", "", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	var base sql.NullString
+	if err := s.db.QueryRow("SELECT base_commit FROM tickets WHERE id = ?", ids[1]).Scan(&base); err != nil {
+		t.Fatal(err)
+	}
+	if base.Valid {
+		t.Errorf("base_commit = %q, want NULL", base.String)
 	}
 }

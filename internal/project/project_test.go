@@ -590,3 +590,40 @@ func TestAddWorktreeFromABadRevisionIsNotErrBranchExists(t *testing.T) {
 		t.Errorf("err = %v, want an error other than ErrBranchExists", err)
 	}
 }
+
+func TestMergeBaseGivesTheCommitTheBranchStartedFrom(t *testing.T) {
+	dir, branch := mergedBranch(t)
+	want := gitLine(t, dir, "rev-parse", "trunk")
+	commitFile(t, dir, "other.txt", "the work of another ticket\n", "other ticket work")
+
+	got, err := MergeBase(dir, branch, "trunk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Errorf("base = %q, want %q", got, want)
+	}
+}
+
+func TestMergeBaseGivesNothingWithoutSharedHistory(t *testing.T) {
+	dir, _ := mergedBranch(t)
+	gitIn(t, dir, "checkout", "-q", "--orphan", "unrelated")
+	commitFile(t, dir, "unrelated.txt", "no shared history\n", "unrelated")
+	unrelated := gitLine(t, dir, "rev-parse", "HEAD")
+	gitIn(t, dir, "checkout", "-q", "trunk")
+
+	got, err := MergeBase(dir, unrelated, "trunk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "" {
+		t.Errorf("base = %q, want none", got)
+	}
+}
+
+func TestMergeBaseRefusesARevisionGitCannotFind(t *testing.T) {
+	dir, _ := mergedBranch(t)
+	if _, err := MergeBase(dir, strings.Repeat("0", 40), "trunk"); err == nil {
+		t.Error("MergeBase accepted a revision that Git cannot find")
+	}
+}

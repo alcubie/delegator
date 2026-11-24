@@ -62,7 +62,7 @@ func readyAfterARun(t *testing.T, s *store.Store, dataDir string, id int64, agen
 		t.Fatal(err)
 	}
 	testfix.SetSession(t, dataDir, id, session)
-	if err := s.FinishTicket(id, commit, ""); err != nil {
+	if err := s.FinishTicket(id, commit, "", ""); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -152,7 +152,7 @@ func finishIn(t *testing.T, s *store.Store, id int64, commit string) {
 	if _, err := s.Claim(id, fmt.Sprintf("delegator/%d-a-title", id), testAgentID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.FinishTicket(id, commit, ""); err != nil {
+	if err := s.FinishTicket(id, commit, "", ""); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -287,7 +287,7 @@ func TestConflictingChecksTheTicketAgainAfterANewCommitWhileTheBaseStands(t *tes
 	testfix.CommitFileIn(t, repo, workFile, fmt.Sprintf("the corrected work of ticket %d\n", id), "ticket work, again")
 	commit := testfix.GitOut(t, repo, "rev-parse", "HEAD")
 	testfix.GitIn(t, repo, "checkout", "-q", "main")
-	if err := s.FinishTicket(id, commit, ""); err != nil {
+	if err := s.FinishTicket(id, commit, "", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -806,7 +806,7 @@ func TestFinishTicketClearsTheStoredVerdict(t *testing.T) {
 		t.Fatal(err)
 	}
 	commit := testfix.GitOut(t, repo, "rev-parse", branch(id, "a title"))
-	if err := s.FinishTicket(id, commit, ""); err != nil {
+	if err := s.FinishTicket(id, commit, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := storedVerdict(t, s, id); got != nil {

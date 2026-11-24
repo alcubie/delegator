@@ -90,11 +90,15 @@ func finishCommand(dataDir *string, cfg *config.Config, commandPath string) *cob
 				if !clean {
 					return refuseConflict(ticket)
 				}
+				base, err := project.MergeBase(ticket.Project.Path, commit, ticket.Project.DefaultBranch)
+				if err != nil {
+					return err
+				}
 				session, err := callingSession(s, ticket)
 				if err != nil {
 					return err
 				}
-				return s.FinishTicket(id, commit, session)
+				return s.FinishTicket(id, commit, base, session)
 			})
 		},
 	})

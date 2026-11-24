@@ -170,7 +170,7 @@ func TestFinishRefusesQueuedDoneAndCancelledTicketsBeforeConsultingGit(t *testin
 				var commit string
 				s, ticketID, repo, commit = runningTicket(t, dataDir)
 				if status == store.Done {
-					if err := s.FinishTicket(ticketID, commit, ""); err != nil {
+					if err := s.FinishTicket(ticketID, commit, "", ""); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -281,7 +281,7 @@ func TestFinishRefusesAConflictInEveryStatusItAccepts(t *testing.T) {
 					t.Fatal(err)
 				}
 			case store.Ready:
-				if err := s.FinishTicket(ticketID, commit, ""); err != nil {
+				if err := s.FinishTicket(ticketID, commit, "", ""); err != nil {
 					t.Fatal(err)
 				}
 				reported = commit
@@ -438,5 +438,47 @@ func TestFinishWritesTheTimeTheRunStopped(t *testing.T) {
 	// chronological ordering.
 	if ticket.Changed.Location() != time.UTC {
 		t.Errorf("the ticket changed at %v, want the UTC form", ticket.Changed)
+	}
+}
+
+func TestFinishRecordsTheMergeBaseOfTheCommit(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo, commit := runningChange(t, dataDir)
+	want := testfix.GitOut(t, repo, "rev-parse", repoBranch)
+	testfix.CommitFileIn(t, repo, "another-file.txt", "the change of another ticket\n", "another ticket landed")
+
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), commit); err != nil {
+		t.Fatal(err)
+	}
+
+	ticket, err := s.Ticket(ticketID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ticket.Base != want {
+		t.Errorf("base = %q, want %q", ticket.Base, want)
+	}
+}
+
+func TestFinishReplacesTheBaseWhenTheTicketIsFinishedAgain(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo, commit := runningChange(t, dataDir)
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), commit); err != nil {
+		t.Fatal(err)
+	}
+	testfix.CommitFileIn(t, repo, "another-file.txt", "the change of another ticket\n", "another ticket landed")
+	want := testfix.GitOut(t, repo, "rev-parse", repoBranch)
+	merged := mergeDefaultBranch(t, run.WorktreePath(dataDir, ticketID))
+
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), merged); err != nil {
+		t.Fatal(err)
+	}
+
+	ticket, err := s.Ticket(ticketID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ticket.Base != want {
+		t.Errorf("base = %q, want %q", ticket.Base, want)
 	}
 }
