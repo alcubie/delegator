@@ -16,6 +16,7 @@ WORKFLOW = yaml.load((ROOT / ".github/workflows/release.yml").read_text(), Loade
 SPEC = importlib.util.spec_from_file_location("release_latest", ROOT / "scripts/release-latest.py")
 LATEST = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(LATEST)
+SECTION = "### Added\n\n- You can now do a new thing.\n"
 
 
 class ReleaseTests(unittest.TestCase):
@@ -97,6 +98,11 @@ class ReleaseTests(unittest.TestCase):
                 (assets / "install.ps1").write_text("Write-Host 'corrupt'\n")
             if failure == "local-installer-corruption":
                 (assets / "install.sh").write_text("#!/bin/sh\nexit 1\n")
+            if failure != "missing-section":
+                (root / "notes").mkdir()
+                (root / "notes/section.md").write_text(SECTION)
+            if failure == "empty-section":
+                (root / "notes/section.md").write_text("")
             mock = root / "gh"
             mock.write_text(r"""#!/usr/bin/env python3
 import os
@@ -145,6 +151,7 @@ if args[:2] == ['release', 'download']:
                        else ["bash", "-c", script])
             result = subprocess.run(command, cwd=ROOT if manual else root, env=env, capture_output=True)
             calls = (root / "calls").read_text() if (root / "calls").exists() else ""
+            self.notes = (root / "notes.md").read_text() if (root / "notes.md").exists() else ""
             return result, calls
 
     def test_complete_release_publishes_last(self):
@@ -152,6 +159,8 @@ if args[:2] == ['release', 'download']:
             result, calls = self.run_publication(tag=tag)
             self.assertEqual(result.returncode, 0, result.stderr.decode())
             self.assertIn("--draft", calls.splitlines()[0])
+            self.assertIn("## What changed\n\n" + SECTION, self.notes)
+            self.assertIn("Verify downloads", self.notes)
             self.assertIn("./install.sh", calls.splitlines()[0])
             self.assertIn("./install.ps1", calls.splitlines()[0])
             self.assertTrue(calls.splitlines()[-1].startswith("release edit"))
@@ -200,11 +209,13 @@ if args[:2] == ['release', 'download']:
                         "remote-installer-corruption", "remote-missing-installer",
                         "missing-powershell-installer", "empty-powershell-installer", "local-powershell-corruption",
                         "remote-powershell-corruption", "remote-missing-powershell-installer",
-                        "remote-empty-powershell-installer"):
+                        "remote-empty-powershell-installer", "missing-section", "empty-section"):
             with self.subTest(failure=failure):
                 result, calls = self.run_publication(failure)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertNotIn("release edit", calls)
+                if "section" in failure:
+                    self.assertEqual(calls, "")
 
 
 if __name__ == "__main__":
