@@ -428,6 +428,14 @@ func RemoveWorktree(root, path string, force bool) error {
 // is. It returns ErrNoGitIdentity, before it changes anything, when a change
 // needs a commit and Git cannot name its author.
 func Init(dir string) error {
+	return InitWithIdentity(dir, "", "")
+}
+
+// InitWithIdentity does what Init does. When Git cannot name an author and
+// name or email is not empty, it first saves each value that Git lacks with
+// git config --global, and it leaves a name or an email that Git already has
+// as it is.
+func InitWithIdentity(dir, name, email string) error {
 	root, err := Root(dir)
 	notRepository := errors.Is(err, ErrNotARepository)
 	switch {
@@ -446,7 +454,12 @@ func Init(dir string) error {
 		if errors.Is(err, exec.ErrNotFound) {
 			return ErrGitNotOnPath
 		}
-		return ErrNoGitIdentity
+		if err := saveIdentity(root, name, email); err != nil {
+			return err
+		}
+		if _, err := gitOutput(root, "var", "GIT_AUTHOR_IDENT"); err != nil {
+			return ErrNoGitIdentity
+		}
 	}
 	if notRepository {
 		if _, err := gitOutput(root, "init"); err != nil {
@@ -458,4 +471,19 @@ func Init(dir string) error {
 	}
 	_, err = gitOutput(root, "commit", "--allow-empty", "-m", "Initial commit")
 	return err
+}
+
+func saveIdentity(root, name, email string) error {
+	for _, field := range []struct{ key, value string }{{"user.name", name}, {"user.email", email}} {
+		if field.value == "" {
+			continue
+		}
+		if have, _ := gitOutput(root, "config", field.key); have != "" {
+			continue
+		}
+		if _, err := gitOutput(root, "config", "--global", field.key, field.value); err != nil {
+			return err
+		}
+	}
+	return nil
 }

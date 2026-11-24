@@ -18,6 +18,20 @@ import (
 
 var projectResultFields = []string{"id", "name", "path", "default_branch", "archived"}
 
+// globalGitConfig leaves Git without an identity and points the global
+// configuration at a file in a temporary directory, holding content. It
+// returns the path of that file.
+func globalGitConfig(t *testing.T, content string) string {
+	t.Helper()
+	testfix.WithoutGitIdentity(t)
+	path := filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", path)
+	return path
+}
+
 // registerProjects adds projects to a data directory in the given order, as
 // the first ticket of a repository registers one, and returns them in the
 // order of their IDs.
@@ -460,6 +474,115 @@ func TestProjectAddInitRefusesWithoutAnIdentityWithItsOwnCode(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".git")); !os.IsNotExist(err) {
 		t.Errorf(".git stat err = %v, want not exist", err)
+	}
+}
+
+func TestProjectAddInitSavesTheGitIdentityGiven(t *testing.T) {
+	config := globalGitConfig(t, "")
+	dir := t.TempDir()
+
+	if _, err := runIn(t, t.TempDir(), t.TempDir(), "project", "add", "--init",
+		"--git-name", "Ada Lovelace", "--git-email", "ada@example.com", dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := testfix.GitOut(t, dir, "log", "-1", "--format=%an <%ae>"); got != "Ada Lovelace <ada@example.com>" {
+		t.Errorf("author = %q", got)
+	}
+	saved := testfix.GitOut(t, dir, "config", "--file", config, "--get-regexp", `^user\.`)
+	if !strings.Contains(saved, "user.name Ada Lovelace") || !strings.Contains(saved, "user.email ada@example.com") {
+		t.Errorf("global configuration = %q", saved)
+	}
+}
+
+func TestProjectAddInitKeepsAnIdentityGitHas(t *testing.T) {
+	config := globalGitConfig(t, "[user]\n\tname = Grace\n\temail = grace@example.com\n")
+	dir := t.TempDir()
+
+	if _, err := runIn(t, t.TempDir(), t.TempDir(), "project", "add", "--init",
+		"--git-name", "Ada Lovelace", "--git-email", "ada@example.com", dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := testfix.GitOut(t, dir, "log", "-1", "--format=%an <%ae>"); got != "Grace <grace@example.com>" {
+		t.Errorf("author = %q", got)
+	}
+	if got := testfix.GitOut(t, dir, "config", "--file", config, "user.name"); got != "Grace" {
+		t.Errorf("user.name = %q", got)
+	}
+}
+
+func TestProjectAddInitSavesOnlyTheMissingHalfOfAnIdentity(t *testing.T) {
+	config := globalGitConfig(t, "[user]\n\tname = Grace\n")
+	dir := t.TempDir()
+
+	if _, err := runIn(t, t.TempDir(), t.TempDir(), "project", "add", "--init",
+		"--git-name", "Ada Lovelace", "--git-email", "ada@example.com", dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := testfix.GitOut(t, dir, "config", "--file", config, "user.name"); got != "Grace" {
+		t.Errorf("user.name = %q", got)
+	}
+	if got := testfix.GitOut(t, dir, "config", "--file", config, "user.email"); got != "ada@example.com" {
+		t.Errorf("user.email = %q", got)
+	}
+}
+
+func TestProjectAddInitSavesTheGitIdentityOverRPC(t *testing.T) {
+	globalGitConfig(t, "")
+	dir := t.TempDir()
+	request := fmt.Sprintf(`{"jsonrpc":"2.0","method":"project.add","params":{"args":[%q],"init":true,`+
+		`"git-name":"Ada Lovelace","git-email":"ada@example.com"},"id":1}`, dir)
+	out, err := rpcIn(t, t.TempDir(), t.TempDir(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response := rpcObject(t, out); response["error"] != nil {
+		t.Fatalf("response = %#v, want a result", response)
+	}
+	if got := testfix.GitOut(t, dir, "log", "-1", "--format=%ae"); got != "ada@example.com" {
+		t.Errorf("author email = %q", got)
+	}
+}
+
+func TestProjectAddRefusesAGitIdentityItCannotUse(t *testing.T) {
+	for _, refusal := range []struct {
+		name string
+		args []string
+		err  error
+		code int
+	}{
+		{"a name without an email", []string{"--init", "--git-name", "Ada"},
+			errGitIdentityPair, codeGitIdentityPair},
+		{"an email without a name", []string{"--init", "--git-email", "ada@example.com"},
+			errGitIdentityPair, codeGitIdentityPair},
+		{"both without --init", []string{"--git-name", "Ada", "--git-email", "ada@example.com"},
+			errGitIdentityNeedsInit, codeGitIdentityNeedsInit},
+		{"an empty name", []string{"--init", "--git-name", "", "--git-email", "ada@example.com"},
+			errGitIdentityValue, codeGitIdentityValue},
+		{"an email of only space", []string{"--init", "--git-name", "Ada", "--git-email", "  "},
+			errGitIdentityValue, codeGitIdentityValue},
+		{"a name with a line break", []string{"--init", "--git-name", "Ada\nL", "--git-email", "ada@example.com"},
+			errGitIdentityValue, codeGitIdentityValue},
+		{"an email with a line break", []string{"--init", "--git-name", "Ada", "--git-email", "a@example.com\r"},
+			errGitIdentityValue, codeGitIdentityValue},
+	} {
+		t.Run(refusal.name, func(t *testing.T) {
+			config := globalGitConfig(t, "")
+			dir := t.TempDir()
+
+			_, err := runIn(t, t.TempDir(), t.TempDir(), append([]string{"project", "add"}, append(refusal.args, dir)...)...)
+			if !errors.Is(err, refusal.err) {
+				t.Fatalf("err = %v, want %v", err, refusal.err)
+			}
+			if got := ErrorCode(err); got != refusal.code {
+				t.Errorf("code = %d, want %d", got, refusal.code)
+			}
+			if _, err := os.Stat(filepath.Join(dir, ".git")); !os.IsNotExist(err) {
+				t.Errorf(".git stat err = %v, want not exist", err)
+			}
+			if data, _ := os.ReadFile(config); len(data) != 0 {
+				t.Errorf("global configuration = %q, want empty", data)
+			}
+		})
 	}
 }
 
