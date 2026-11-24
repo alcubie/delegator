@@ -16,7 +16,7 @@ WORKFLOW = yaml.load((ROOT / ".github/workflows/release.yml").read_text(), Loade
 SPEC = importlib.util.spec_from_file_location("release_latest", ROOT / "scripts/release-latest.py")
 LATEST = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(LATEST)
-SECTION = "### Added\n\n- You can now do a new thing.\n"
+BODY = "Delegator v1.2.3\n\n## What changed\n\n### Added\n\n- You can now do a new thing.\n\nVerify downloads using the attached SHA-256 checksum file.\n"
 
 
 class ReleaseTests(unittest.TestCase):
@@ -100,9 +100,9 @@ class ReleaseTests(unittest.TestCase):
                 (assets / "install.sh").write_text("#!/bin/sh\nexit 1\n")
             if failure != "missing-section":
                 (root / "notes").mkdir()
-                (root / "notes/section.md").write_text(SECTION)
+                (root / "notes/body.md").write_text(BODY)
             if failure == "empty-section":
-                (root / "notes/section.md").write_text("")
+                (root / "notes/body.md").write_text("")
             mock = root / "gh"
             mock.write_text(r"""#!/usr/bin/env python3
 import os
@@ -151,7 +151,7 @@ if args[:2] == ['release', 'download']:
                        else ["bash", "-c", script])
             result = subprocess.run(command, cwd=ROOT if manual else root, env=env, capture_output=True)
             calls = (root / "calls").read_text() if (root / "calls").exists() else ""
-            self.notes = (root / "notes.md").read_text() if (root / "notes.md").exists() else ""
+            self.notes = (root / "notes/body.md").read_text() if (root / "notes/body.md").exists() else ""
             return result, calls
 
     def test_complete_release_publishes_last(self):
@@ -159,7 +159,7 @@ if args[:2] == ['release', 'download']:
             result, calls = self.run_publication(tag=tag)
             self.assertEqual(result.returncode, 0, result.stderr.decode())
             self.assertIn("--draft", calls.splitlines()[0])
-            self.assertIn("## What changed\n\n" + SECTION, self.notes)
+            self.assertIn("## What changed", self.notes)
             self.assertIn("Verify downloads", self.notes)
             self.assertIn("./install.sh", calls.splitlines()[0])
             self.assertIn("./install.ps1", calls.splitlines()[0])

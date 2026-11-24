@@ -118,6 +118,14 @@ func finishCommand(dataDir *string, cfg *config.Config, commandPath string) *cob
 				if err != nil {
 					return err
 				}
+				instance, err := s.InstanceKey()
+				if err != nil {
+					return err
+				}
+				ref := project.ForInstance(instance).TicketRef(id)
+				if err := project.KeepCommit(ticket.Project.Path, ref, commit); err != nil {
+					return err
+				}
 				return s.FinishTicket(id, commit, base, session)
 			})
 		},

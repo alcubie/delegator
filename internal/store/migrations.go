@@ -15,7 +15,15 @@ var ErrNewerDatabase = errors.New("the database comes from a later version of de
 // migrations holds one step for each version of the database, starting at 1.
 // The pre-release migrations were squashed into initialSchema. Future changes
 // must append a step rather than change one that has already shipped.
-var migrations = []string{initialSchema, telemetryConsentSchema, defaultModelSchema, runModelSchema, telemetryDeliverySchema, projectCacheResumeSchema, workspaceWriteResumeSchema, projectNameArchivedSchema, runErrorSchema, checkedBaseSchema, resolveConflictsSchema, checkedMergesCleanlySchema, conflictRunBaseSchema, baseCommitSchema}
+var migrations = []string{initialSchema, telemetryConsentSchema, defaultModelSchema, runModelSchema, telemetryDeliverySchema, projectCacheResumeSchema, workspaceWriteResumeSchema, projectNameArchivedSchema, runErrorSchema, checkedBaseSchema, resolveConflictsSchema, checkedMergesCleanlySchema, conflictRunBaseSchema, baseCommitSchema, instanceKeySchema}
+
+const instanceKeySchema = `
+CREATE TABLE instance (
+  id  INTEGER PRIMARY KEY CHECK (id = 1),
+  key TEXT NOT NULL CHECK (key <> '')
+) STRICT;
+INSERT INTO instance (id, key) VALUES (1, lower(hex(randomblob(5))));
+`
 
 // A null value means that no conflict run started for the ticket since its
 // last commit.
