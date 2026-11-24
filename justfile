@@ -69,6 +69,7 @@ release-notes tag: (_check-tag-argument "release-notes" tag)
 changelog-test:
     python3 scripts/test-changelog-section.py
     python3 scripts/test-release-notes.py
+    python3 scripts/test-release-body.py
 
 # Run only tagged TestIntegration tests. These use real agents and cost time
 
