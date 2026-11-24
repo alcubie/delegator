@@ -180,6 +180,9 @@ func writeHeading(out io.Writer, s shown, now time.Time) {
 func writeFields(out io.Writer, s shown) {
 	if s.Commit != "" {
 		writeField(out, "commit", commitText(s.Project.Path, s.Commit))
+		if s.Base != "" {
+			writeField(out, "base", commitText(s.Project.Path, s.Base))
+		}
 		fmt.Fprintln(out)
 	}
 
@@ -243,6 +246,7 @@ type ticketJSON struct {
 	Branch        *string               `json:"branch"`
 	Session       *string               `json:"session"`
 	Commit        *string               `json:"commit"`
+	Base          *string               `json:"base"`
 	Created       *time.Time            `json:"created"`
 	Accepted      *time.Time            `json:"accepted"`
 	Prose         *string               `json:"prose"`
@@ -339,6 +343,10 @@ func showResultSchema() map[string]any {
 				"type":        []string{"string", "null"},
 				"description": "The full Git object identifier recorded for the finished run.",
 			},
+			"base": map[string]any{
+				"type":        []string{"string", "null"},
+				"description": "The full Git object identifier of the commit that the finished run branched from, or null for a ticket without a recorded base.",
+			},
 			"created":  timestamp,
 			"accepted": timestamp,
 			"prose":    nullableString,
@@ -369,7 +377,7 @@ func showResultSchema() map[string]any {
 		},
 		"required": []string{
 			"id", "title", "status", "project", "ticket", "worktree",
-			"branch", "session", "commit", "created", "accepted", "prose",
+			"branch", "session", "commit", "base", "created", "accepted", "prose",
 			"depends_on", "blocks", "merges_cleanly", "actions",
 		},
 		"additionalProperties": true,
@@ -405,6 +413,7 @@ func ticketValue(s shown) ticketJSON {
 		Branch:        nullable(s.Branch),
 		Session:       nullable(s.Session),
 		Commit:        nullable(s.Commit),
+		Base:          nullable(s.Base),
 		Created:       nullableTime(s.Created),
 		Accepted:      nullableTime(s.Accepted),
 		Prose:         nullable(strings.TrimRight(s.Prose, "\n")),
