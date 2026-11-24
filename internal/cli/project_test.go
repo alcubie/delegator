@@ -413,6 +413,56 @@ func TestProjectAddRejectsANonRepository(t *testing.T) {
 	}
 }
 
+func TestProjectAddInitRegistersAFolderOutsideVersionControl(t *testing.T) {
+	testfix.UseGitIdentity(t)
+	dataDir := t.TempDir()
+	dir := t.TempDir()
+
+	if _, err := runIn(t, dataDir, t.TempDir(), "project", "add", "--init", dir); err != nil {
+		t.Fatal(err)
+	}
+	if rows := projectRows(t, dataDir); len(rows) != 1 {
+		t.Errorf("projects = %v, want one", rows)
+	}
+	if got := testfix.GitOut(t, dir, "log", "-1", "--format=%s"); got != "Initial commit" {
+		t.Errorf("subject = %q", got)
+	}
+}
+
+func TestProjectAddInitWorksOverRPC(t *testing.T) {
+	testfix.UseGitIdentity(t)
+	dataDir := t.TempDir()
+	dir := t.TempDir()
+	request := fmt.Sprintf(`{"jsonrpc":"2.0","method":"project.add","params":{"args":[%q],"init":true},"id":1}`, dir)
+	out, err := rpcIn(t, dataDir, t.TempDir(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response := rpcObject(t, out); response["error"] != nil {
+		t.Fatalf("response = %#v, want a result", response)
+	}
+	if got := testfix.GitOut(t, dir, "rev-list", "--count", "HEAD"); got != "1" {
+		t.Errorf("commits = %s, want 1", got)
+	}
+}
+
+func TestProjectAddInitRefusesWithoutAnIdentityWithItsOwnCode(t *testing.T) {
+	testfix.WithoutGitIdentity(t)
+	dataDir := t.TempDir()
+	dir := t.TempDir()
+
+	_, err := runIn(t, dataDir, t.TempDir(), "project", "add", "--init", dir)
+	if !errors.Is(err, project.ErrNoGitIdentity) {
+		t.Fatalf("err = %v, want %v", err, project.ErrNoGitIdentity)
+	}
+	if code := ErrorCode(err); code != codeNoGitIdentity || code == codeUnknown {
+		t.Errorf("code = %d", code)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".git")); !os.IsNotExist(err) {
+		t.Errorf(".git stat err = %v, want not exist", err)
+	}
+}
+
 func TestProjectAddRejectsAnEmptyRepository(t *testing.T) {
 	dataDir := t.TempDir()
 	empty := testfix.EmptyRepo(t, repoBranch)

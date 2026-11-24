@@ -107,14 +107,20 @@ func projectCommand(dataDir *string, workDir string, cfg *config.Config) *cobra.
 // ticket, so a project with no work yet can still be registered. dir
 // defaults to the current working directory.
 func projectAddCommand(dataDir *string, workDir string, cfg *config.Config) *cobra.Command {
-	return rpcOperationCommand("project.add", &cobra.Command{
+	var initialize bool
+	cmd := rpcOperationCommand("project.add", &cobra.Command{
 		Use:   "add [dir]",
 		Short: "Register a repository as a project.",
 		Long: "Register the Git repository at dir, or the current working directory, as a Delegator project, " +
 			"without adding a ticket to its queue. A repository that is already registered, including from a " +
-			"subdirectory or a linked worktree, returns the project already on record.",
+			"subdirectory or a linked worktree, returns the project already on record. With --init, a folder " +
+			"outside Git version control becomes a repository, and a repository without a commit gets one that holds " +
+			"every file of the folder that .gitignore does not exclude, with the message \"Initial commit\". A " +
+			"repository with a commit is added as it is. --init refuses when Git cannot name the author of a " +
+			"commit, and then it changes nothing.",
 		Example: `  dg project add
-  dg project add ~/projects/widget`,
+  dg project add ~/projects/widget
+  dg project add --init ~/projects/notes`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var arg string
@@ -126,6 +132,11 @@ func projectAddCommand(dataDir *string, workDir string, cfg *config.Config) *cob
 				dir, err := ticketProjectDir(s, workDir, arg)
 				if err != nil {
 					return err
+				}
+				if initialize {
+					if err := project.Init(dir); err != nil {
+						return err
+					}
 				}
 				p, err := registerProject(s, dir)
 				if err != nil {
@@ -141,6 +152,9 @@ func projectAddCommand(dataDir *string, workDir string, cfg *config.Config) *cob
 			})
 		},
 	})
+	cmd.Flags().BoolVar(&initialize, "init", false,
+		"make the folder a repository with a first commit when it is not one")
+	return cmd
 }
 
 // registerProject resolves dir to its repository root and registers it with
