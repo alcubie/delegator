@@ -36,6 +36,7 @@ const (
 	codeCommitNotOnBranch
 	codeBranchNotMerged
 	codeWorktreeDirty
+	codeNoGitIdentity
 )
 
 const (
@@ -81,6 +82,7 @@ var errorCodes = map[error]int{
 	project.ErrBranchExists:           codeBranchExists,
 	project.ErrWorktreeDirty:          codeWorktreeDirty,
 	project.ErrNotARepository:         codeNotARepository,
+	project.ErrNoGitIdentity:          codeNoGitIdentity,
 	store.ErrNewerDatabase:            codeNewerDatabase,
 	store.ErrSelfDependency:           codeSelfDependency,
 	store.ErrDependencyRing:           codeDependencyRing,
