@@ -3,4 +3,8 @@
 #
 # This examines the working tree, and not only the staged changes. To commit
 # with no check, use "git commit --no-verify".
+#
+# Git exports GIT_DIR and its relatives to a hook. Drop them, or a "git init"
+# in a test reinitialises this repository instead of its temporary directory.
+unset $(git rev-parse --local-env-vars)
 exec just check
