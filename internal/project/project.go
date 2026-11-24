@@ -317,6 +317,21 @@ func MergeBase(root, revision, into string) (string, error) {
 	return "", err
 }
 
+// TicketRef returns the ref that keeps the finished commit of a ticket.
+func TicketRef(id int64) string {
+	return fmt.Sprintf("refs/delegator/tickets/%d", id)
+}
+
+// KeepCommit points the ref of the ticket at commit, so that Git doesn't prune
+// the commit after the ticket branch is deleted.
+func KeepCommit(root string, id int64, commit string) error {
+	_, err := commandOutput(Command(root, "update-ref", TicketRef(id), commit))
+	if errors.Is(err, exec.ErrNotFound) {
+		return ErrGitNotOnPath
+	}
+	return err
+}
+
 // RequireCleanWorktree checks tracked changes and all non-ignored untracked
 // files. Git reports inspection failures separately from a dirty result.
 func RequireCleanWorktree(path string) error {

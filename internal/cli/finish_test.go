@@ -482,3 +482,60 @@ func TestFinishReplacesTheBaseWhenTheTicketIsFinishedAgain(t *testing.T) {
 		t.Errorf("base = %q, want %q", ticket.Base, want)
 	}
 }
+
+func TestFinishKeepsTheCommitUnderTheRefOfTheTicketAfterASquashAndGC(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo, commit := runningChange(t, dataDir)
+	ticket, err := s.Ticket(ticketID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := testfix.GitOut(t, repo, "rev-parse", repoBranch)
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), commit); err != nil {
+		t.Fatal(err)
+	}
+
+	testfix.GitIn(t, repo, "merge", "-q", "--squash", "--ff", ticket.Branch)
+	testfix.CommitIn(t, repo, "squash ticket")
+	testfix.GitIn(t, repo, "worktree", "remove", "--force", run.WorktreePath(dataDir, ticketID))
+	testfix.GitIn(t, repo, "branch", "-D", ticket.Branch)
+	testfix.GitIn(t, repo, "reflog", "expire", "--expire=now", "--all")
+	testfix.GitIn(t, repo, "gc", "-q", "--prune=now")
+
+	for _, rev := range []string{commit, base} {
+		testfix.GitIn(t, repo, "cat-file", "-e", rev+"^{commit}")
+	}
+	if got := testfix.GitOut(t, repo, "rev-parse", project.TicketRef(ticketID)); got != commit {
+		t.Errorf("ref = %q, want %q", got, commit)
+	}
+}
+
+func TestFinishMovesTheRefOfTheTicketWhenTheTicketIsFinishedAgain(t *testing.T) {
+	dataDir := t.TempDir()
+	_, ticketID, repo, commit := runningChange(t, dataDir)
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), commit); err != nil {
+		t.Fatal(err)
+	}
+	testfix.CommitFileIn(t, repo, "another-file.txt", "the change of another ticket\n", "another ticket landed")
+	merged := mergeDefaultBranch(t, run.WorktreePath(dataDir, ticketID))
+
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), merged); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := testfix.GitOut(t, repo, "rev-parse", project.TicketRef(ticketID)); got != merged {
+		t.Errorf("ref = %q, want %q", got, merged)
+	}
+}
+
+func TestFinishRefusesWhenTheRefOfTheTicketCannotBeWritten(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo, commit := runningChange(t, dataDir)
+	testfix.GitIn(t, repo, "update-ref", project.TicketRef(ticketID)+"/blocker", commit)
+
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), commit); err == nil {
+		t.Fatal("finish succeeded without the ref")
+	}
+
+	assertTicketState(t, s, ticketID, store.Running, "")
+}
