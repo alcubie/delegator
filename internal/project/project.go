@@ -320,6 +320,33 @@ func MergeBase(root, revision, into string) (string, error) {
 	return "", err
 }
 
+// InstanceNames builds every name that an instance of Delegator writes into a project
+// repository. Each name carries the key of the instance, so that two data
+// directories at work in one repository never write the same name.
+type InstanceNames struct {
+	instance string
+}
+
+// ForInstance returns the names of the instance with the given key.
+func ForInstance(instance string) InstanceNames {
+	return InstanceNames{instance: instance}
+}
+
+// TicketRef returns the ref that keeps the finished commit of a ticket.
+func (n InstanceNames) TicketRef(id int64) string {
+	return fmt.Sprintf("refs/delegator/%s/tickets/%d", n.instance, id)
+}
+
+// KeepCommit points ref at commit, so that Git doesn't prune the commit after
+// the ticket branch is deleted.
+func KeepCommit(root, ref, commit string) error {
+	_, err := commandOutput(Command(root, "update-ref", ref, commit))
+	if errors.Is(err, exec.ErrNotFound) {
+		return ErrGitNotOnPath
+	}
+	return err
+}
+
 // RequireCleanWorktree checks tracked changes and all non-ignored untracked
 // files. Git reports inspection failures separately from a dirty result.
 func RequireCleanWorktree(path string) error {

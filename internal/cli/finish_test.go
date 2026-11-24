@@ -73,6 +73,15 @@ func runningChange(t *testing.T, dataDir string) (*store.Store, int64, string, s
 	return s, ticketID, repo, testfix.GitOut(t, worktree, "rev-parse", "HEAD")
 }
 
+func ticketRef(t *testing.T, s *store.Store, id int64) string {
+	t.Helper()
+	instance, err := s.InstanceKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return project.ForInstance(instance).TicketRef(id)
+}
+
 // landConflictingChange changes the file that the work of the ticket changes on
 // the default branch, which the primary repository holds checked out.
 func landConflictingChange(t *testing.T, repo string) {
@@ -480,5 +489,121 @@ func TestFinishReplacesTheBaseWhenTheTicketIsFinishedAgain(t *testing.T) {
 	}
 	if ticket.Base != want {
 		t.Errorf("base = %q, want %q", ticket.Base, want)
+	}
+}
+
+func TestFinishKeepsTheCommitUnderTheRefOfTheTicketAfterASquashAndGC(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo, commit := runningChange(t, dataDir)
+	ticket, err := s.Ticket(ticketID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := testfix.GitOut(t, repo, "rev-parse", repoBranch)
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), commit); err != nil {
+		t.Fatal(err)
+	}
+
+	testfix.GitIn(t, repo, "merge", "-q", "--squash", "--ff", ticket.Branch)
+	testfix.CommitIn(t, repo, "squash ticket")
+	testfix.GitIn(t, repo, "worktree", "remove", "--force", run.WorktreePath(dataDir, ticketID))
+	testfix.GitIn(t, repo, "branch", "-D", ticket.Branch)
+	testfix.GitIn(t, repo, "reflog", "expire", "--expire=now", "--all")
+	testfix.GitIn(t, repo, "gc", "-q", "--prune=now")
+
+	for _, rev := range []string{commit, base} {
+		testfix.GitIn(t, repo, "cat-file", "-e", rev+"^{commit}")
+	}
+	if got := testfix.GitOut(t, repo, "rev-parse", ticketRef(t, s, ticketID)); got != commit {
+		t.Errorf("ref = %q, want %q", got, commit)
+	}
+}
+
+func TestFinishMovesTheRefOfTheTicketWhenTheTicketIsFinishedAgain(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo, commit := runningChange(t, dataDir)
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), commit); err != nil {
+		t.Fatal(err)
+	}
+	testfix.CommitFileIn(t, repo, "another-file.txt", "the change of another ticket\n", "another ticket landed")
+	merged := mergeDefaultBranch(t, run.WorktreePath(dataDir, ticketID))
+
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), merged); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := testfix.GitOut(t, repo, "rev-parse", ticketRef(t, s, ticketID)); got != merged {
+		t.Errorf("ref = %q, want %q", got, merged)
+	}
+}
+
+func TestFinishRefusesWhenTheRefOfTheTicketCannotBeWritten(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo, commit := runningChange(t, dataDir)
+	testfix.GitIn(t, repo, "update-ref", ticketRef(t, s, ticketID)+"/blocker", commit)
+
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), commit); err == nil {
+		t.Fatal("finish succeeded without the ref")
+	}
+
+	assertTicketState(t, s, ticketID, store.Running, "")
+}
+
+func TestFinishKeepsTheCommitsOfTwoInstancesWithTheSameTicketId(t *testing.T) {
+	dirA, dirB := t.TempDir(), t.TempDir()
+	sA, idA, repo, commitA := runningChange(t, dirA)
+
+	sB := testfix.OpenStore(t, dirB)
+	projectB, err := sB.AddProject(repo, repoBranch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idB, err := sB.AddTicket(projectB, "other instance")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if idB != idA {
+		t.Fatalf("ticket ids = %d and %d, want the same id", idA, idB)
+	}
+	branchB := "delegator/other-instance"
+	worktreeB := run.WorktreePath(dirB, idB)
+	testfix.GitIn(t, repo, "worktree", "add", "-b", branchB, worktreeB, repoBranch)
+	testfix.CommitFileIn(t, worktreeB, "other-instance.txt", "the change of the other instance\n", "other work")
+	commitB := testfix.GitOut(t, worktreeB, "rev-parse", "HEAD")
+	agentID, err := sB.AgentID("claude")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sB.Claim(idB, branchB, agentID); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, f := range []struct {
+		dir    string
+		id     int64
+		commit string
+	}{{dirA, idA, commitA}, {dirB, idB, commitB}} {
+		if _, err := runIn(t, f.dir, repo, "finish", fmt.Sprint(f.id), f.commit); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, r := range []struct {
+		s      *store.Store
+		id     int64
+		commit string
+	}{{sA, idA, commitA}, {sB, idB, commitB}} {
+		if got := testfix.GitOut(t, repo, "rev-parse", ticketRef(t, r.s, r.id)); got != r.commit {
+			t.Errorf("ref = %q, want %q", got, r.commit)
+		}
+	}
+	testfix.GitIn(t, repo, "worktree", "remove", "--force", run.WorktreePath(dirA, idA))
+	testfix.GitIn(t, repo, "worktree", "remove", "--force", worktreeB)
+	testfix.GitIn(t, repo, "branch", "-D", branchB)
+	testfix.GitIn(t, repo, "branch", "-D", fmt.Sprintf("delegator/%d-ticket-title", idA))
+	testfix.GitIn(t, repo, "reflog", "expire", "--expire=now", "--all")
+	testfix.GitIn(t, repo, "gc", "-q", "--prune=now")
+	for _, rev := range []string{commitA, commitB} {
+		testfix.GitIn(t, repo, "cat-file", "-e", rev+"^{commit}")
 	}
 }
