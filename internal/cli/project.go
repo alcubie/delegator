@@ -26,6 +26,12 @@ var errNoProjectName = errors.New("dg project rename takes a name, or --clear to
 var errProjectNameLineBreak = errors.New("a project name is one line, and this one holds a line break")
 
 // errProjectNameAndClear rejects the two forms together.
+var errGitIdentityNeedsInit = errors.New("--git-name and --git-email go with --init")
+
+var errGitIdentityPair = errors.New("--git-name and --git-email go together: give both or neither")
+
+var errGitIdentityValue = errors.New("--git-name and --git-email each take one non-empty line")
+
 var errProjectNameAndClear = errors.New("dg project rename takes a name or --clear, and got both")
 
 // errProjectArchived refuses new work for an archived project rather than
@@ -108,6 +114,7 @@ func projectCommand(dataDir *string, workDir string, cfg *config.Config) *cobra.
 // defaults to the current working directory.
 func projectAddCommand(dataDir *string, workDir string, cfg *config.Config) *cobra.Command {
 	var initialize bool
+	var gitName, gitEmail string
 	cmd := rpcOperationCommand("project.add", &cobra.Command{
 		Use:   "add [dir]",
 		Short: "Register a repository as a project.",
@@ -117,15 +124,21 @@ func projectAddCommand(dataDir *string, workDir string, cfg *config.Config) *cob
 			"outside Git version control becomes a repository, and a repository without a commit gets one that holds " +
 			"every file of the folder that .gitignore does not exclude, with the message \"Initial commit\". A " +
 			"repository with a commit is added as it is. --init refuses when Git cannot name the author of a " +
-			"commit, and then it changes nothing.",
+			"commit, and then it changes nothing. With --git-name and --git-email, given together and only with --init, " +
+			"it first saves them with git config --global as the identity of Git, for every project. A name or an " +
+			"email that Git already has stays as it is.",
 		Example: `  dg project add
   dg project add ~/projects/widget
-  dg project add --init ~/projects/notes`,
+  dg project add --init ~/projects/notes
+  dg project add --init --git-name "Ada Lovelace" --git-email ada@example.com ~/projects/notes`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var arg string
 			if len(args) == 1 {
 				arg = args[0]
+			}
+			if err := checkGitIdentityFlags(cmd, initialize, gitName, gitEmail); err != nil {
+				return err
 			}
 			var value projectJSON
 			if err := withStore(*dataDir, cfg, func(s *store.Store) error {
@@ -134,7 +147,7 @@ func projectAddCommand(dataDir *string, workDir string, cfg *config.Config) *cob
 					return err
 				}
 				if initialize {
-					if err := project.Init(dir); err != nil {
+					if err := project.InitWithIdentity(dir, gitName, gitEmail); err != nil {
 						return err
 					}
 				}
@@ -154,7 +167,28 @@ func projectAddCommand(dataDir *string, workDir string, cfg *config.Config) *cob
 	})
 	cmd.Flags().BoolVar(&initialize, "init", false,
 		"make the folder a repository with a first commit when it is not one")
+	cmd.Flags().StringVar(&gitName, "git-name", "", "save this as the Git user.name when Git has none, with --init")
+	cmd.Flags().StringVar(&gitEmail, "git-email", "", "save this as the Git user.email when Git has none, with --init")
 	return cmd
+}
+
+func checkGitIdentityFlags(cmd *cobra.Command, initialize bool, name, email string) error {
+	nameGiven := cmd.Flags().Changed("git-name")
+	emailGiven := cmd.Flags().Changed("git-email")
+	switch {
+	case !nameGiven && !emailGiven:
+		return nil
+	case nameGiven != emailGiven:
+		return errGitIdentityPair
+	case !initialize:
+		return errGitIdentityNeedsInit
+	}
+	for _, value := range []string{name, email} {
+		if strings.TrimSpace(value) == "" || strings.ContainsAny(value, "\r\n") {
+			return errGitIdentityValue
+		}
+	}
+	return nil
 }
 
 // registerProject resolves dir to its repository root and registers it with
