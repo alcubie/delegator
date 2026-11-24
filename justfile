@@ -96,6 +96,8 @@ release-publish tag: (_check-tag-argument "release-publish" tag)
     set -eu
     test -z "$(git status --porcelain)" || \
         { echo 'Commit or stash changes before publishing a release.' >&2; exit 1; }
+    just changelog-section "{{ tag }}" >/dev/null 2>&1 || \
+        { echo "CHANGELOG.md has no section for {{ tag }}. Draft it with: just release-notes {{ tag }}" >&2; exit 1; }
     branch=$(git branch --show-current)
     test "$branch" = main || \
         { echo "Releases are made from main, and the current branch is '$branch'." >&2; exit 1; }

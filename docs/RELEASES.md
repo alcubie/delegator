@@ -46,8 +46,10 @@ just release-publish v1.4.0  # Replace with the version you are releasing.
 
 The recipe stops at the first failure. It does these steps in order:
 
-1. It refuses unless the checkout is clean, the branch is `main`, and `HEAD`
-   equals `origin/main` after `git fetch origin`.
+1. It refuses unless the checkout is clean, `CHANGELOG.md` has a section for the
+   tag, the branch is `main`, and `HEAD` equals `origin/main` after
+   `git fetch origin`. Draft the section with `just release-notes <tag>`, edit
+   it, and commit it to `main` before you run the recipe.
 2. It runs `just release-prepare`, then `just check`.
 3. It runs `just release-tag` with the tag.
 4. It finds the Release workflow run for the tag and waits for it. If the
