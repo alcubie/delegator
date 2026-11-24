@@ -37,7 +37,12 @@ for the settings above.
 
 ## Release checklist
 
-Run `just release-publish` from a clean checkout of `main` whose `HEAD` equals
+Before you publish, draft the changelog section on `main`. Run
+`just release-notes <tag>`, edit the section in `CHANGELOG.md`, and commit it.
+The recipe refuses when the file already has a section for the tag. It uses
+`claude -p` by default. Set `RELEASE_NOTES_AGENT` to use another agent CLI.
+
+Then run `just release-publish` from a clean checkout of `main` whose `HEAD` equals
 `origin/main`:
 
 ```sh
