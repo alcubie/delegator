@@ -66,6 +66,21 @@ jobs:
           cp install.sh install.ps1 dist/
           echo "shell_sha256=$(sha256sum install.sh | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
           echo "powershell_sha256=$(sha256sum install.ps1 | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - name: Extract the changelog section of the tag
+        if: github.event_name == 'push'
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          mkdir release-notes
+          python3 scripts/changelog-section.py "$RELEASE_TAG" > release-notes/section.md
+      - name: Keep the changelog section
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-notes
+          if-no-files-found: error
+          retention-days: 7
+          path: release-notes/section.md
       - name: Keep the validated archives, installers, and canonical checksums
         uses: actions/upload-artifact@v6
         with:
@@ -114,6 +129,10 @@ jobs:
         with:
           name: release-assets
           path: assets
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-notes
+          path: notes
       - name: Upload, verify, then publish the complete draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -124,6 +143,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          test -s notes/section.md
           cd assets
           checksum="delegator_${RELEASE_TAG#v}_checksums.txt"
           test "$(find . -maxdepth 1 -type f | wc -l)" -eq 10
@@ -141,8 +161,11 @@ jobs:
           cat > ../notes.md <<EOF
           Delegator $RELEASE_TAG
 
-          See the generated change list below for this release. Verify downloads
-          using the attached SHA-256 checksum file.
+          ## What changed
+
+          $(cat ../notes/section.md)
+
+          Verify downloads using the attached SHA-256 checksum file.
 
           Telemetry is optional and remains disabled until an explicit choice is
           submitted. See the privacy notice for fields, controls, and retention.
