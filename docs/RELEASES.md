@@ -125,6 +125,26 @@ To add an approval step when there is more than one maintainer, add **Required
 reviewers** under **Settings → Environments → release**. Keep the `v*` deployment
 restriction and the tag rulesets above.
 
+## Rewrite the notes of a published release
+
+To write the changelog into a release that is already public, run:
+
+```sh
+just release-notes-sync v0.1.1  # Replace with the release tag.
+```
+
+The recipe builds the body in the same way as the Release workflow: the
+`CHANGELOG.md` section of the tag, the fixed paragraphs and links, then a
+`Full Changelog` link from the previous published release to this one. It
+prints the new body and asks for confirmation, because the edit is public at
+once. To skip the question, run
+`just RELEASE_NOTES_SYNC_ARGS=--yes release-notes-sync v0.1.1`.
+
+The recipe changes only the body. It does not change the title, the assets,
+the prerelease flag or **Latest**. It stops without an edit when the release
+does not exist, is a draft, or when `CHANGELOG.md` has no section for the tag.
+It needs Python 3 and an authenticated GitHub CLI with release write access.
+
 ## Public installer URLs
 
 The website's `public/_redirects` maps

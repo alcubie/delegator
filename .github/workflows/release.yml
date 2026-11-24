@@ -66,21 +66,22 @@ jobs:
           cp install.sh install.ps1 dist/
           echo "shell_sha256=$(sha256sum install.sh | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
           echo "powershell_sha256=$(sha256sum install.ps1 | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
-      - name: Extract the changelog section of the tag
+      - name: Build the release body from the changelog section of the tag
         if: github.event_name == 'push'
         env:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          GH_REPO: ${{ github.repository }}
         run: |
           mkdir release-notes
-          python3 scripts/changelog-section.py "$RELEASE_TAG" > release-notes/section.md
-      - name: Keep the changelog section
+          python3 scripts/release-body.py "$RELEASE_TAG" > release-notes/body.md
+      - name: Keep the release body
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v6
         with:
           name: release-notes
           if-no-files-found: error
           retention-days: 7
-          path: release-notes/section.md
+          path: release-notes/body.md
       - name: Keep the validated archives, installers, and canonical checksums
         uses: actions/upload-artifact@v6
         with:
@@ -143,7 +144,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s notes/section.md
+          test -s notes/body.md
           cd assets
           checksum="delegator_${RELEASE_TAG#v}_checksums.txt"
           test "$(find . -maxdepth 1 -type f | wc -l)" -eq 10
@@ -158,26 +159,9 @@ jobs:
           prerelease=false
           version_without_metadata=${RELEASE_TAG%%+*}
           if [[ "$version_without_metadata" == *-* ]]; then prerelease=true; fi
-          cat > ../notes.md <<EOF
-          Delegator $RELEASE_TAG
-
-          ## What changed
-
-          $(cat ../notes/section.md)
-
-          Verify downloads using the attached SHA-256 checksum file.
-
-          Telemetry is optional and remains disabled until an explicit choice is
-          submitted. See the privacy notice for fields, controls, and retention.
-
-          [FSL-1.1-ALv2 license](https://github.com/$GH_REPO/blob/$RELEASE_TAG/LICENSE)
-          · [Privacy notice](https://github.com/$GH_REPO/blob/$RELEASE_TAG/PRIVACY.md)
-          · [Security policy](https://github.com/$GH_REPO/blob/$RELEASE_TAG/SECURITY.md)
-          · [Trademark policy](https://github.com/$GH_REPO/blob/$RELEASE_TAG/TRADEMARKS.md)
-          EOF
           gh release create "$RELEASE_TAG" ./* --verify-tag --draft \
             --title "Delegator $RELEASE_TAG" --prerelease="$prerelease" \
-            --generate-notes --notes-file ../notes.md
+            --generate-notes --notes-file ../notes/body.md
           mkdir ../downloaded
           gh release download "$RELEASE_TAG" --dir ../downloaded
           cd ../downloaded
