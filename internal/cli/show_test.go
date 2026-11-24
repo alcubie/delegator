@@ -220,7 +220,7 @@ func restartErrorIn(t *testing.T, dataDir, workDir string, id int64) string {
 // text form gives the fields.
 var jsonFields = []string{
 	"id", "title", "status", "project", "ticket", "worktree",
-	"branch", "session", "commit", "created", "accepted", "prose",
+	"branch", "session", "commit", "base", "created", "accepted", "prose",
 	"depends_on", "blocks", "merges_cleanly", "actions",
 }
 
@@ -734,6 +734,64 @@ func TestWriteTicketWithACommitThatGitDoesNotKnow(t *testing.T) {
 func TestWriteTicketWithNoCommitGivesNoRow(t *testing.T) {
 	if line := showCommit(t, testfix.Repo(t, repoBranch), ""); line != "" {
 		t.Errorf("the commit row is %q, want none", line)
+	}
+}
+
+func TestWriteTicketGivesTheBaseBesideTheCommit(t *testing.T) {
+	repo := testfix.Repo(t, repoBranch)
+	testfix.CommitIn(t, repo, "The commit the work began from")
+	base := testfix.GitOut(t, repo, "rev-parse", "HEAD")
+	var out bytes.Buffer
+	writeTicket(&out, shown{Ticket: store.Ticket{
+		ID: 4, Project: store.Project{Path: repo}, Title: "a title",
+		Status: store.Ready, Commit: base, Base: base,
+	}, ProseFile: proseFile(t.TempDir(), 4)}, time.Now())
+
+	want := "base        " + base[:7] + " The commit the work began from"
+	if !strings.Contains(out.String(), want) {
+		t.Errorf("the output is %q, and it does not hold %q", out.String(), want)
+	}
+}
+
+func TestWriteTicketWithoutABaseGivesNoRow(t *testing.T) {
+	var out bytes.Buffer
+	writeTicket(&out, shown{Ticket: store.Ticket{
+		ID: 4, Project: store.Project{Path: t.TempDir()}, Title: "a title",
+		Status: store.Ready, Commit: "0123456789abcdef0123456789abcdef01234567",
+	}, ProseFile: proseFile(t.TempDir(), 4)}, time.Now())
+
+	if strings.Contains(out.String(), "base") {
+		t.Errorf("the output is %q, and it holds a base row", out.String())
+	}
+}
+
+func TestRunShowJSONReportsTheBaseOfAReadyTicket(t *testing.T) {
+	dataDir := t.TempDir()
+	repo := testfix.Repo(t, repoBranch)
+	s := testfix.OpenStore(t, dataDir)
+	id := readyWorktreeIn(t, s, dataDir, repo, "the ticket with a base")
+	base := testfix.GitOut(t, repo, "rev-parse", "HEAD")
+	worktree := run.WorktreePath(dataDir, id)
+	testfix.CommitFileIn(t, worktree, ticketWorkFile, "the ticket change\n", "ticket work")
+	commit := testfix.GitOut(t, worktree, "rev-parse", "HEAD")
+	if err := s.FinishTicket(id, commit, base, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := showJSON(t, dataDir, repo, fmt.Sprint(id))["base"]; got != base {
+		t.Errorf("base = %#v, want %q", got, base)
+	}
+}
+
+func TestRunShowJSONReportsNoBaseForATicketWithoutOne(t *testing.T) {
+	dataDir := t.TempDir()
+	repo := testfix.Repo(t, repoBranch)
+	s := testfix.OpenStore(t, dataDir)
+	id := readyChangeIn(t, s, dataDir, repo, "the ticket without a base")
+
+	got, held := showJSON(t, dataDir, repo, fmt.Sprint(id))["base"]
+	if !held || got != nil {
+		t.Errorf("base = %#v (held %v), want null", got, held)
 	}
 }
 
