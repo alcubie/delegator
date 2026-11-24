@@ -6,7 +6,7 @@ Open the change of a ticket in your diff tool.
 
 ### Synopsis
 
-Open the change of a ticket, from the default branch of its project to the work of its branch, and wait for the tool. Git starts the tool that diff.tool names, and Delegator holds no setting of its own for it. The exit status is the exit status of Git.
+Open the change of a ticket, and wait for the tool. For a ready ticket, the change runs from the default branch of its project to the work of its branch. For a done ticket, it runs from the base commit to the commit that Delegator recorded when the ticket finished. Git starts the tool that diff.tool names, and Delegator holds no setting of its own for it. The exit status is the exit status of Git.
 
 With no ID, open the change of the first ready ticket for the selected project.
 

@@ -1604,17 +1604,17 @@ func TestRunShowJSONAnswersDiffWithoutGitForATicketWithoutAWorktree(t *testing.T
 	refusalIn(t, dataDir, repo, id, "diff")
 }
 
-// Ready is the one status where a change waits for a person to accept it, so a
-// consumer draws its review control for a ready ticket and leaves the control
-// out of every other status.
-func TestRunShowJSONReportsDiffApplicableOnlyForAReadyTicket(t *testing.T) {
+// A ready ticket waits for a person to accept it and a done ticket keeps its
+// recorded range, so a consumer draws its review control for those two and
+// leaves the control out of every other status.
+func TestRunShowJSONReportsDiffApplicableOnlyForAReadyOrADoneTicket(t *testing.T) {
 	for _, status := range everyStatus {
 		t.Run(string(status), func(t *testing.T) {
 			dataDir := t.TempDir()
 			id, repo := ticketWithStatus(t, dataDir, status)
 
 			action := actionIn(t, dataDir, repo, id, "diff")
-			want := status == store.Ready
+			want := status == store.Ready || status == store.Done
 			if action["applicable"] != want {
 				t.Errorf("actions.diff.applicable = %#v, want %t", action["applicable"], want)
 			}
@@ -1625,9 +1625,9 @@ func TestRunShowJSONReportsDiffApplicableOnlyForAReadyTicket(t *testing.T) {
 // The entry refuses on the status before it reads the worktree, so a ticket
 // nobody reviews is answered from the store alone and the reason names the
 // status that holds the control back.
-func TestRunShowJSONRefusesDiffWithTheStatusOfATicketOutsideReady(t *testing.T) {
+func TestRunShowJSONRefusesDiffWithTheStatusOfATicketOutsideReadyAndDone(t *testing.T) {
 	for _, status := range everyStatus {
-		if status == store.Ready {
+		if status == store.Ready || status == store.Done {
 			continue
 		}
 		t.Run(string(status), func(t *testing.T) {
@@ -1638,7 +1638,7 @@ func TestRunShowJSONRefusesDiffWithTheStatusOfATicketOutsideReady(t *testing.T) 
 			reason := refusalIn(t, dataDir, repo, id, "diff")
 			for _, want := range []string{
 				fmt.Sprintf("ticket %d is %s", id, status),
-				"only a ready ticket holds a change to review",
+				"only a ready or a done ticket holds a change to review",
 			} {
 				if !strings.Contains(reason, want) {
 					t.Errorf("actions.diff.reason = %q does not name %q", reason, want)
