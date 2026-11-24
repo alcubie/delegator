@@ -333,6 +333,12 @@ func RequireCleanWorktree(path string) error {
 	return nil
 }
 
+// OnBranch reports whether the commit is the tip of the branch or an ancestor
+// of it.
+func OnBranch(root, revision, branch string) (bool, error) {
+	return isAncestor(root, revision, "refs/heads/"+branch)
+}
+
 // isAncestor gives exit status 1 its documented meaning and preserves every
 // other failure from Git.
 func isAncestor(root, ancestor, descendant string) (bool, error) {

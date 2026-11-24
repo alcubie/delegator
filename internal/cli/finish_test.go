@@ -61,8 +61,12 @@ func runningTicketWithAgent(t *testing.T, dataDir, agent string) (*store.Store, 
 // default branch, in a worktree of its own, as a run of an agent leaves it. It
 // returns the store, the id of the ticket, the repository and that commit.
 func runningChange(t *testing.T, dataDir string) (*store.Store, int64, string, string) {
+	return runningChangeWithAgent(t, dataDir, "claude")
+}
+
+func runningChangeWithAgent(t *testing.T, dataDir, agent string) (*store.Store, int64, string, string) {
 	t.Helper()
-	s, ticketID, repo, _ := runningTicket(t, dataDir)
+	s, ticketID, repo, _ := runningTicketWithAgent(t, dataDir, agent)
 	ticket, err := s.Ticket(ticketID)
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +134,7 @@ func assertTicketState(t *testing.T, s *store.Store, ticketID int64, status stor
 
 func TestFinishReadyTicket(t *testing.T) {
 	dataDir := t.TempDir()
-	s, ticketID, repo, commit := runningTicket(t, dataDir)
+	s, ticketID, repo, commit := runningChange(t, dataDir)
 
 	out, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), commit)
 	if err != nil {
@@ -145,7 +149,7 @@ func TestFinishReadyTicket(t *testing.T) {
 
 func TestFinishFailedTicket(t *testing.T) {
 	dataDir := t.TempDir()
-	s, ticketID, repo, commit := runningTicket(t, dataDir)
+	s, ticketID, repo, commit := runningChange(t, dataDir)
 	if err := s.ChangeStatus(ticketID, store.Failed); err != nil {
 		t.Fatal(err)
 	}
@@ -332,7 +336,7 @@ func TestFinishAcceptsACommitTheDefaultBranchDoesNotConflictWith(t *testing.T) {
 
 func TestFinishWritesTheFullHashWhenGivenAShortHash(t *testing.T) {
 	dataDir := t.TempDir()
-	s, ticketID, repo, commit := runningTicket(t, dataDir)
+	s, ticketID, repo, commit := runningChange(t, dataDir)
 
 	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), commit[:7]); err != nil {
 		t.Fatal(err)
@@ -352,7 +356,7 @@ func TestFinishWritesTheFullHashWhenGivenAShortHash(t *testing.T) {
 // stored session is the one dg ticket chat resumes.
 func TestFinishRecordsTheSessionOfTheCallingClaudeSession(t *testing.T) {
 	dataDir := t.TempDir()
-	s, ticketID, repo, commit := runningTicket(t, dataDir)
+	s, ticketID, repo, commit := runningChange(t, dataDir)
 	recordSession(t, s, ticketID, "before-the-fork")
 	t.Setenv(claudeSessionEnv, "after-the-fork")
 
@@ -367,7 +371,7 @@ func TestFinishRecordsTheSessionOfTheCallingClaudeSession(t *testing.T) {
 
 func TestFinishWithNoSessionInTheEnvironmentKeepsTheStoredSession(t *testing.T) {
 	dataDir := t.TempDir()
-	s, ticketID, repo, commit := runningTicket(t, dataDir)
+	s, ticketID, repo, commit := runningChange(t, dataDir)
 	recordSession(t, s, ticketID, "the-session")
 	t.Setenv(claudeSessionEnv, "")
 
@@ -384,7 +388,7 @@ func TestFinishWithNoSessionInTheEnvironmentKeepsTheStoredSession(t *testing.T) 
 // not replace the session of a ticket another agent ran.
 func TestFinishKeepsTheSessionOfARunByAnotherAgent(t *testing.T) {
 	dataDir := t.TempDir()
-	s, ticketID, repo, commit := runningTicketWithAgent(t, dataDir, "codex")
+	s, ticketID, repo, commit := runningChangeWithAgent(t, dataDir, "codex")
 	recordSession(t, s, ticketID, "the-codex-session")
 	t.Setenv(claudeSessionEnv, "a-claude-session-of-my-own")
 
@@ -418,7 +422,7 @@ func TestFinishKeepsTheSessionOfATicketWithNoRun(t *testing.T) {
 
 func TestFinishWritesTheTimeTheRunStopped(t *testing.T) {
 	dataDir := t.TempDir()
-	s, ticketID, repo, commit := runningTicket(t, dataDir)
+	s, ticketID, repo, commit := runningChange(t, dataDir)
 
 	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), commit); err != nil {
 		t.Fatal(err)
@@ -480,5 +484,72 @@ func TestFinishReplacesTheBaseWhenTheTicketIsFinishedAgain(t *testing.T) {
 	}
 	if ticket.Base != want {
 		t.Errorf("base = %q, want %q", ticket.Base, want)
+	}
+}
+
+func TestFinishRefusesACommitTheDefaultBranchAlreadyHolds(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo, base := runningTicket(t, dataDir)
+
+	_, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), base)
+	if !errors.Is(err, errDefaultBranchHoldsCommit) {
+		t.Errorf("err = %v, want errDefaultBranchHoldsCommit", err)
+	}
+
+	assertTicketState(t, s, ticketID, store.Running, "")
+}
+
+func TestFinishAcceptsAnEmptyCommitOnTheBranch(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo, _ := runningChange(t, dataDir)
+	worktree := run.WorktreePath(dataDir, ticketID)
+	testfix.GitAs(t, worktree, "commit", "-q", "--allow-empty", "-m", "nothing changed")
+	empty := testfix.GitOut(t, worktree, "rev-parse", "HEAD")
+
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), empty); err != nil {
+		t.Fatal(err)
+	}
+
+	assertTicketState(t, s, ticketID, store.Ready, empty)
+}
+
+func TestFinishAcceptsACommitAfterTheDefaultBranchWasMergedIn(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo, _ := runningChange(t, dataDir)
+	landConflictingChange(t, repo)
+	merge := mergeDefaultBranch(t, run.WorktreePath(dataDir, ticketID))
+
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), merge); err != nil {
+		t.Fatal(err)
+	}
+
+	assertTicketState(t, s, ticketID, store.Ready, merge)
+}
+
+func TestFinishRefusesAHeldCommitInEveryStatusItAccepts(t *testing.T) {
+	for _, status := range []store.TicketStatus{store.Running, store.Failed, store.Ready} {
+		t.Run(string(status), func(t *testing.T) {
+			dataDir := t.TempDir()
+			s, ticketID, repo, base := runningTicket(t, dataDir)
+			reported := ""
+			switch status {
+			case store.Failed:
+				if err := s.ChangeStatus(ticketID, store.Failed); err != nil {
+					t.Fatal(err)
+				}
+			case store.Ready:
+				if err := s.FinishTicket(ticketID, base, "", ""); err != nil {
+					t.Fatal(err)
+				}
+				reported = base
+			}
+
+			_, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), base)
+			if !errors.Is(err, errDefaultBranchHoldsCommit) {
+				t.Errorf("err = %v, want errDefaultBranchHoldsCommit", err)
+			}
+
+			assertTicketState(t, s, ticketID, status, reported)
+		})
 	}
 }

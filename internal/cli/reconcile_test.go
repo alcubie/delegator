@@ -16,7 +16,7 @@ import (
 // returning the repository and both ticket IDs.
 func staleTicket(t *testing.T, dataDir string) (repo string, stale, queued int64) {
 	t.Helper()
-	_, stale, repo, _ = runningTicket(t, dataDir)
+	_, stale, repo, _ = runningChange(t, dataDir)
 	testfix.StaleRun(t, dataDir, stale)
 	return repo, stale, testfix.SecondTicket(t, dataDir)
 }
