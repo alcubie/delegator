@@ -641,3 +641,48 @@ func TestAcceptWithNoIDWritesNothingWhenTheCloseFails(t *testing.T) {
 		t.Errorf("status = %q, want %q", got, store.Ready)
 	}
 }
+
+func TestAcceptRecordsTheTipOfTheBranchAsTheCommit(t *testing.T) {
+	for _, force := range []bool{false, true} {
+		t.Run(fmt.Sprintf("force=%v", force), func(t *testing.T) {
+			dataDir := t.TempDir()
+			s, ticketID, repo := readyTicket(t, dataDir)
+			ticket := commitReadyWork(t, s, dataDir, ticketID)
+			worktree := run.WorktreePath(dataDir, ticketID)
+			testfix.CommitFileIn(t, worktree, "later.txt", "a later change\n", "after finish")
+			tip := testfix.GitOut(t, worktree, "rev-parse", "HEAD")
+			testfix.GitAs(t, repo, "merge", "-q", "--no-ff", "-m", "merge ticket", ticket.Branch)
+
+			args := []string{"accept", fmt.Sprint(ticketID)}
+			if force {
+				args = append(args, "--force")
+			}
+			if _, err := runIn(t, dataDir, repo, args...); err != nil {
+				t.Fatal(err)
+			}
+			after := testfix.ReadTicket(t, dataDir, ticketID)
+			if after.Commit != tip {
+				t.Errorf("commit = %s, want the tip %s", after.Commit, tip)
+			}
+			if got := testfix.GitOut(t, repo, "rev-parse", ticketRef(t, s, ticketID)); got != tip {
+				t.Errorf("ref = %s, want the tip %s", got, tip)
+			}
+		})
+	}
+}
+
+func TestAcceptKeepsTheCommitWhenTheBranchWasRebased(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo := readyTicket(t, dataDir)
+	ticket := commitReadyWork(t, s, dataDir, ticketID)
+	worktree := run.WorktreePath(dataDir, ticketID)
+	testfix.GitIn(t, worktree, "reset", "-q", "--hard", "HEAD~1")
+	testfix.CommitFileIn(t, worktree, "other.txt", "rewritten\n", "rewritten")
+
+	if _, err := runIn(t, dataDir, repo, "accept", fmt.Sprint(ticketID), "--force"); err != nil {
+		t.Fatal(err)
+	}
+	if got := testfix.ReadTicket(t, dataDir, ticketID).Commit; got != ticket.Commit {
+		t.Errorf("commit = %s, want the recorded %s", got, ticket.Commit)
+	}
+}
