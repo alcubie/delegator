@@ -22,6 +22,7 @@ SNAPSHOT_VERSION := "0.0.0-snapshot-" + `git rev-parse --short=7 HEAD`
 VALIDATION_VERSION := "0.0.0-validate"
 INTEGRATION_ARGS := ""
 RELEASE_NOTES_AGENT := "claude -p"
+RELEASE_NOTES_SYNC_ARGS := ""
 
 default:
     @just --list
@@ -66,10 +67,17 @@ changelog-section tag:
 release-notes tag: (_check-tag-argument "release-notes" tag)
     python3 scripts/release-notes.py "{{ tag }}" --agent "{{ RELEASE_NOTES_AGENT }}"
 
+# Rewrite the body of a published release from CHANGELOG.md. The edit is
+# public at once, so the recipe asks first. Skip the question with
+# just RELEASE_NOTES_SYNC_ARGS=--yes release-notes-sync v1.4.0
+release-notes-sync tag: (_check-tag-argument "release-notes-sync" tag)
+    python3 scripts/release-notes-sync.py "{{ tag }}" --repo alcubie/delegator {{ RELEASE_NOTES_SYNC_ARGS }}
+
 changelog-test:
     python3 scripts/test-changelog-section.py
     python3 scripts/test-release-notes.py
     python3 scripts/test-release-body.py
+    python3 scripts/test-release-notes-sync.py
 
 # Run only tagged TestIntegration tests. These use real agents and cost time
 
