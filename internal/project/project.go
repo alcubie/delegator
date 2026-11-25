@@ -320,6 +320,63 @@ func MergeBase(root, revision, into string) (string, error) {
 	return "", err
 }
 
+// TicketTip returns the newest tip of the ticket branch that the local
+// repository holds: the tip of the local branch, or the tip of its upstream
+// when the local tip is an ancestor of it. A tip counts only when recorded is
+// its ancestor, and recorded is the answer when no tip counts. It doesn't run
+// git fetch.
+func TicketTip(root, branch, recorded string) (string, error) {
+	local, err := branchTip(root, "refs/heads/"+branch, recorded)
+	if err != nil {
+		return "", err
+	}
+	upstreamName := "refs/remotes/origin/" + branch
+	if name, err := gitOutput(root, "rev-parse", "--symbolic-full-name", branch+"@{upstream}"); err == nil && name != "" {
+		upstreamName = name
+	}
+	upstream, err := branchTip(root, upstreamName, recorded)
+	if err != nil {
+		return "", err
+	}
+	switch {
+	case local == "" && upstream == "":
+		return recorded, nil
+	case local == "":
+		return upstream, nil
+	case upstream == "":
+		return local, nil
+	}
+	behind, err := isAncestor(root, local, upstream)
+	if err != nil {
+		return "", err
+	}
+	if behind {
+		return upstream, nil
+	}
+	return local, nil
+}
+
+// branchTip returns the commit that ref names when recorded is its ancestor,
+// and the empty string when ref is missing or doesn't contain recorded.
+func branchTip(root, ref, recorded string) (string, error) {
+	tip, err := gitOutput(root, "rev-parse", "--verify", "--quiet", "--end-of-options", ref+"^{commit}")
+	if err != nil {
+		if errors.Is(err, exec.ErrNotFound) {
+			return "", ErrGitNotOnPath
+		}
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
+			return "", nil
+		}
+		return "", err
+	}
+	contains, err := isAncestor(root, recorded, tip)
+	if err != nil || !contains {
+		return "", err
+	}
+	return tip, nil
+}
+
 // InstanceNames builds every name that an instance of Delegator writes into a project
 // repository. Each name carries the key of the instance, so that two data
 // directories at work in one repository never write the same name.

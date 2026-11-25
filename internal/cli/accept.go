@@ -57,17 +57,24 @@ func acceptCommand(dataDir *string, workDir string, cfg *config.Config, commandP
 				if err != nil {
 					return err
 				}
+				instance, err := s.InstanceKey()
+				if err != nil {
+					return err
+				}
 				path := run.WorktreePath(*dataDir, id)
 				var worktree run.AcceptanceWorktree
-				err = s.ChangeStatusWith(id, store.Done, func() error {
+				err = s.ChangeStatusWithCommit(id, store.Done, func() (string, error) {
 					if !force {
 						if err := project.RequireBranchMerged(ticket.Project.Path, ticket.Branch, ticket.Project.DefaultBranch); err != nil {
-							return err
+							return "", err
 						}
 					}
 					var err error
 					worktree, err = run.ValidateAcceptanceWorktree(path, force)
-					return err
+					if err != nil {
+						return "", err
+					}
+					return keepTicketTip(instance, ticket, id, cmd.ErrOrStderr()), nil
 				})
 				if err != nil {
 					return err
@@ -96,4 +103,22 @@ func acceptCommand(dataDir *string, workDir string, cfg *config.Config, commandP
 	cmd.Flags().BoolVar(&force, "force", false,
 		"skip the merge and clean-worktree checks; removing a dirty worktree loses its uncommitted changes")
 	return rpcOperationCommand("accept", cmd)
+}
+
+// keepTicketTip finds the tip of the ticket branch and moves the ticket ref
+// to it. It returns the empty string, which keeps the recorded commit, for a
+// ticket without a commit and when Git fails.
+func keepTicketTip(instance string, ticket store.Ticket, id int64, warn io.Writer) string {
+	if ticket.Commit == "" {
+		return ""
+	}
+	tip, err := project.TicketTip(ticket.Project.Path, ticket.Branch, ticket.Commit)
+	if err == nil {
+		err = project.KeepCommit(ticket.Project.Path, project.ForInstance(instance).TicketRef(id), tip)
+	}
+	if err != nil {
+		fmt.Fprintf(warn, "warning: could not record the tip of the branch of ticket %d; keeping its commit: %v\n", id, err)
+		return ""
+	}
+	return tip
 }
