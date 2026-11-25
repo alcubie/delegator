@@ -30,6 +30,7 @@ const (
 	codeGitIdentityNeedsInit
 	codeGitIdentityPair
 	codeGitIdentityValue
+	codeCommitAlreadyReported
 )
 
 const (
@@ -82,6 +83,7 @@ var errorCodes = map[error]int{
 	errProjectArchived:                codeProjectArchived,
 	errCommitConflicts:                codeCommitConflicts,
 	errDefaultBranchHoldsCommit:       codeDefaultBranchHoldsCommit,
+	errCommitAlreadyReported:          codeCommitAlreadyReported,
 	project.ErrGitNotOnPath:           codeGitNotOnPath,
 	project.ErrNoCommit:               codeNoCommit,
 	project.ErrUnknownCommit:          codeUnknownCommit,
