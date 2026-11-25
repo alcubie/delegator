@@ -37,6 +37,7 @@ var namedErrors = map[string]error{
 	"errProjectNameLineBreak":     errProjectNameLineBreak,
 	"errProjectNameAndClear":      errProjectNameAndClear,
 	"errGitIdentityNeedsInit":     errGitIdentityNeedsInit,
+	"errDryRunNeedsInit":          errDryRunNeedsInit,
 	"errGitIdentityPair":          errGitIdentityPair,
 	"errGitIdentityValue":         errGitIdentityValue,
 	"errProjectArchived":          errProjectArchived,
