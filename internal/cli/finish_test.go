@@ -141,6 +141,22 @@ func assertTicketState(t *testing.T, s *store.Store, ticketID int64, status stor
 	}
 }
 
+// rerunTicket finishes the ticket with its commit and starts it again, as
+// dg ticket rerun does.
+func rerunTicket(t *testing.T, s *store.Store, dataDir, repo string, ticketID int64, commit string) {
+	t.Helper()
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), commit); err != nil {
+		t.Fatal(err)
+	}
+	agentID, err := s.AgentID("claude")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Rerun(ticketID, agentID, 1); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestFinishReadyTicket(t *testing.T) {
 	dataDir := t.TempDir()
 	s, ticketID, repo, commit := runningChange(t, dataDir)
@@ -677,4 +693,61 @@ func TestFinishKeepsTheCommitsOfTwoInstancesWithTheSameTicketId(t *testing.T) {
 	for _, rev := range []string{commitA, commitB} {
 		testfix.GitIn(t, repo, "cat-file", "-e", rev+"^{commit}")
 	}
+}
+
+func TestFinishRefusesTheReportedCommitOfARunningTicket(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo, commit := runningChange(t, dataDir)
+	rerunTicket(t, s, dataDir, repo, ticketID, commit)
+
+	_, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), commit)
+	if !errors.Is(err, errCommitAlreadyReported) {
+		t.Errorf("err = %v, want errCommitAlreadyReported", err)
+	}
+
+	assertTicketState(t, s, ticketID, store.Running, commit)
+}
+
+func TestFinishAcceptsANewCommitOfARunningTicketThatWasStartedAgain(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo, commit := runningChange(t, dataDir)
+	rerunTicket(t, s, dataDir, repo, ticketID, commit)
+	worktree := run.WorktreePath(dataDir, ticketID)
+	testfix.CommitFileIn(t, worktree, "more.txt", "more\n", "more work")
+	next := testfix.GitOut(t, worktree, "rev-parse", "HEAD")
+
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), next); err != nil {
+		t.Fatal(err)
+	}
+
+	assertTicketState(t, s, ticketID, store.Ready, next)
+}
+
+func TestFinishAcceptsTheRecordedCommitOfAFailedTicket(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo, commit := runningChange(t, dataDir)
+	rerunTicket(t, s, dataDir, repo, ticketID, commit)
+	if err := s.ChangeStatus(ticketID, store.Failed); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), commit); err != nil {
+		t.Fatal(err)
+	}
+
+	assertTicketState(t, s, ticketID, store.Ready, commit)
+}
+
+func TestFinishAcceptsTheRecordedCommitOfAReadyTicket(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo, commit := runningChange(t, dataDir)
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), commit); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := runIn(t, dataDir, repo, "finish", fmt.Sprint(ticketID), commit); err != nil {
+		t.Fatal(err)
+	}
+
+	assertTicketState(t, s, ticketID, store.Ready, commit)
 }

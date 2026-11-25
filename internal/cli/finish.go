@@ -25,6 +25,18 @@ var errCommitConflicts = errors.New("the commit conflicts with the default branc
 // contains, which is what HEAD still names when a git commit failed.
 var errDefaultBranchHoldsCommit = errors.New("the default branch already holds the commit")
 
+// errCommitAlreadyReported refuses the commit that a running ticket reported
+// before it was started again, which is what HEAD still names when the git
+// commit of the new work failed.
+var errCommitAlreadyReported = errors.New("this commit was already reported for the ticket")
+
+func refuseReportedCommit() error {
+	return fmt.Errorf("%w and the ticket was started again since: check that git commit succeeded and "+
+		"read the output of the hooks if it didn't; if the new work changed nothing, commit with --allow-empty "+
+		"and say why in the message; then run finish with the new commit",
+		errCommitAlreadyReported)
+}
+
 func refuseHeldCommit(ticket store.Ticket) error {
 	return fmt.Errorf("%w %s, so %s has no commit for this ticket: check that git commit succeeded and "+
 		"read the output of the hooks if it didn't; if the work changed nothing, commit with --allow-empty "+
@@ -73,7 +85,9 @@ func finishCommand(dataDir *string, cfg *config.Config, commandPath string) *cob
 			"one that the project's default branch already holds, and must still merge into the default " +
 			"branch without conflicts. When the default branch holds it, check that git commit succeeded, or " +
 			"commit with --allow-empty when the work changed nothing. When it conflicts, merge the default " +
-			"branch into the ticket branch, correct the conflicts, commit, and finish with the new commit.",
+			"branch into the ticket branch, correct the conflicts, commit, and finish with the new commit. " +
+			"A running ticket refuses the commit it already reported, because the new work is not in it: " +
+			"check that git commit succeeded, or commit with --allow-empty when the new work changed nothing.",
 		Example: fmt.Sprintf("  %s 42 4f3c2b1", commandPath),
 		Args:    cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -95,6 +109,9 @@ func finishCommand(dataDir *string, cfg *config.Config, commandPath string) *cob
 				commit, err := project.CommitOnBranch(ticket.Project.Path, args[1], ticket.Branch)
 				if err != nil {
 					return err
+				}
+				if ticket.Status == store.Running && ticket.Commit == commit {
+					return refuseReportedCommit()
 				}
 				held, err := project.OnBranch(ticket.Project.Path, commit, ticket.Project.DefaultBranch)
 				if err != nil {
