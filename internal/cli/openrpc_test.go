@@ -281,7 +281,7 @@ func TestRPCDiscoverNullResultContracts(t *testing.T) {
 
 	t.Run("finish", func(t *testing.T) {
 		dataDir := t.TempDir()
-		_, id, repo, commit := runningTicket(t, dataDir)
+		_, id, repo, commit := runningChange(t, dataDir)
 		rpcNullResult(t, validators["finish"], dataDir, repo, "finish", map[string]any{"args": []any{id, commit}})
 	})
 

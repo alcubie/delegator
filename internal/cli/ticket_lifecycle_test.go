@@ -23,7 +23,7 @@ func TestTicketLifecycleCommandsMatchRootCompatibilityForms(t *testing.T) {
 		{
 			name: "finish",
 			setUp: func(t *testing.T, dataDir string) (*store.Store, int64, string) {
-				s, id, repo, _ := runningTicket(t, dataDir)
+				s, id, repo, _ := runningChange(t, dataDir)
 				return s, id, repo
 			},
 			args: func(t *testing.T, s *store.Store, id int64, repo string) []string {

@@ -183,7 +183,7 @@ func TestChatRootAndGroupedInvocationsMatch(t *testing.T) {
 // creating a supervisor or another run.
 func TestChatCanFinishAFailedTicketWithoutStartingAnotherRun(t *testing.T) {
 	dataDir := t.TempDir()
-	s, ticketID, repo, commit := runningTicket(t, dataDir)
+	s, ticketID, repo, commit := runningChange(t, dataDir)
 	const session = "session-of-the-failed-run"
 	testfix.SetSession(t, s.DataDir(), ticketID, session)
 	held, err := s.Run(ticketID)

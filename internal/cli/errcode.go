@@ -26,6 +26,7 @@ const (
 	codeProjectNameAndClear
 	codeProjectArchived
 	codeCommitConflicts
+	codeDefaultBranchHoldsCommit
 	codeGitIdentityNeedsInit
 	codeGitIdentityPair
 	codeGitIdentityValue
@@ -80,6 +81,7 @@ var errorCodes = map[error]int{
 	errGitIdentityValue:               codeGitIdentityValue,
 	errProjectArchived:                codeProjectArchived,
 	errCommitConflicts:                codeCommitConflicts,
+	errDefaultBranchHoldsCommit:       codeDefaultBranchHoldsCommit,
 	project.ErrGitNotOnPath:           codeGitNotOnPath,
 	project.ErrNoCommit:               codeNoCommit,
 	project.ErrUnknownCommit:          codeUnknownCommit,
