@@ -96,6 +96,31 @@ func wantDifftool(dataDir string, id int64) []string {
 	return []string{"-C", run.WorktreePath(dataDir, id), "difftool", "-d", repoBranch + "...HEAD"}
 }
 
+// doneIn makes a done ticket of repo without a worktree. It records base and
+// commit as given, and an empty string leaves that field unrecorded.
+func doneIn(t *testing.T, s *store.Store, repo, title, base, commit string) int64 {
+	t.Helper()
+	id := queuedIn(t, s, repo, title)
+	finishIn(t, s, id)
+	if err := s.FinishTicket(id, commit, base, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ChangeStatus(id, store.Done); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// doneRangeIn makes a done ticket whose recorded commit is one commit above
+// its recorded base, and returns the two.
+func doneRangeIn(t *testing.T, s *store.Store, repo string) (id int64, base, commit string) {
+	t.Helper()
+	base = testfix.GitOut(t, repo, "rev-parse", "HEAD")
+	testfix.CommitFileIn(t, repo, "done.txt", "the done change\n", "done work")
+	commit = testfix.GitOut(t, repo, "rev-parse", "HEAD")
+	return doneIn(t, s, repo, "the done ticket", base, commit), base, commit
+}
+
 func TestDiffOpensTheChangeInTheWorktreeOfTheTicket(t *testing.T) {
 	dataDir := t.TempDir()
 	repo := testfix.Repo(t, repoBranch)
@@ -173,7 +198,7 @@ func TestDiffRefusesARunningTicketWhoseBranchHoldsACommit(t *testing.T) {
 	}
 	for _, want := range []string{
 		fmt.Sprintf("ticket %d is %s", id, store.Running),
-		"only a ready ticket holds a change to review",
+		"only a ready or a done ticket holds a change to review",
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q does not name %q", err, want)
@@ -246,5 +271,60 @@ func TestDiffAvailableGivesTheReasonOfTheCommand(t *testing.T) {
 	}
 	if reason != commandErr.Error() {
 		t.Errorf("reason = %q, want the error of the command %q", reason, commandErr)
+	}
+}
+
+func TestDiffOpensTheRecordedRangeOfADoneTicketInTheProject(t *testing.T) {
+	dataDir := t.TempDir()
+	repo := testfix.Repo(t, repoBranch)
+	s := testfix.OpenStore(t, dataDir)
+	id, base, commit := doneRangeIn(t, s, repo)
+	record := fakeGit(t)
+
+	if _, err := runIn(t, dataDir, repo, "ticket", "diff", fmt.Sprint(id)); err != nil {
+		t.Fatal(err)
+	}
+
+	dir, args := difftoolCall(t, record)
+	if want := []string{"-C", repo, "difftool", "-d", base + ".." + commit}; !slices.Equal(args, want) {
+		t.Errorf("git arguments = %v, want %v", args, want)
+	}
+	if physical(t, dir) != physical(t, repo) {
+		t.Errorf("working directory = %q, want %q", physical(t, dir), physical(t, repo))
+	}
+}
+
+func TestDiffRefusesADoneTicketThatCannotOpen(t *testing.T) {
+	dataDir := t.TempDir()
+	repo := testfix.Repo(t, repoBranch)
+	s := testfix.OpenStore(t, dataDir)
+	head := testfix.GitOut(t, repo, "rev-parse", "HEAD")
+	missing := strings.Repeat("a", 40)
+	cases := map[string]struct {
+		id   int64
+		want string
+	}{
+		"no base":        {doneIn(t, s, repo, "no base", "", head), "no recorded base commit"},
+		"unknown base":   {doneIn(t, s, repo, "unknown base", missing, head), "base commit " + missing},
+		"unknown commit": {doneIn(t, s, repo, "unknown commit", head, missing), "finished commit " + missing},
+		"same commit":    {doneIn(t, s, repo, "same commit", head, head), "the same commit"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := runIn(t, dataDir, repo, "ticket", "diff", fmt.Sprint(c.id))
+			if err == nil {
+				t.Fatal("dg ticket diff opened a done ticket that holds no range")
+			}
+			if !strings.Contains(err.Error(), c.want) {
+				t.Errorf("error %q does not name %q", err, c.want)
+			}
+			available, reason, availErr := diffAvailable(s, dataDir, c.id)
+			if availErr != nil {
+				t.Fatal(availErr)
+			}
+			if available || reason != err.Error() {
+				t.Errorf("diffAvailable = %t, %q, want false and %q", available, reason, err)
+			}
+		})
 	}
 }
