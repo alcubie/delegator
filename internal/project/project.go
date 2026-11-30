@@ -598,8 +598,8 @@ func planInit(dir, name, email string) (initPlan, error) {
 		plan.commands = append(plan.commands, []string{"init"})
 	}
 	plan.commands = append(plan.commands,
-		[]string{"add", "-A"},
-		[]string{"commit", "--allow-empty", "-m", "Initial commit"})
+		[]string{"add", "--all"},
+		[]string{"commit", "--allow-empty", "--message", "Initial commit"})
 	return plan, nil
 }
 
