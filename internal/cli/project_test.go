@@ -1342,7 +1342,7 @@ func TestProjectAddDryRunListsTheStepsAndChangesNothing(t *testing.T) {
 	}
 	want := "git config --global user.name 'Ada Lovelace'\n" +
 		"git config --global user.email ada@example.com\n" +
-		"git init\ngit add -A\ngit commit --allow-empty -m 'Initial commit'\n"
+		"git init\ngit add --all\ngit commit --allow-empty --message 'Initial commit'\n"
 	if out != want {
 		t.Errorf("out = %q, want %q", out, want)
 	}
