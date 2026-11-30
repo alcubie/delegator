@@ -272,17 +272,25 @@ func RequireBranchMerged(root, branch, into string) error {
 }
 
 // MergesCleanly reports whether revision merges into the branch named by into
-// without a conflict. merge-tree writes the merged tree to the object database
-// and leaves the worktree, the index and every ref as they were. Every failure
-// of Git apart from the conflict stays an error, the way isAncestor keeps them
-// apart.
+// without a conflict.
 func MergesCleanly(root, revision, into string) (bool, error) {
-	_, err := gitOutput(root, "merge-tree", "--write-tree", into, revision)
+	_, clean, err := mergeTree(root, revision, into)
+	return clean, err
+}
+
+// mergeTree merges revision into the branch named by into in memory and gives
+// the tree of the result, with clean false when the merge has a conflict.
+// merge-tree writes the merged tree to the object database and leaves the
+// worktree, the index and every ref as they were. Every failure of Git apart
+// from the conflict stays an error, the way isAncestor keeps them apart.
+func mergeTree(root, revision, into string) (tree string, clean bool, err error) {
+	out, err := gitOutput(root, "merge-tree", "--write-tree", into, revision)
 	if err == nil {
-		return true, nil
+		tree, _, _ = strings.Cut(out, "\n")
+		return tree, true, nil
 	}
 	if errors.Is(err, exec.ErrNotFound) {
-		return false, ErrGitNotOnPath
+		return "", false, ErrGitNotOnPath
 	}
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
@@ -291,12 +299,12 @@ func MergesCleanly(root, revision, into string) (bool, error) {
 		// is told from a conflict here.
 		for _, name := range []string{into, revision} {
 			if _, err := ResolveCommit(root, name); err != nil {
-				return false, err
+				return "", false, err
 			}
 		}
-		return false, nil
+		return "", false, nil
 	}
-	return false, err
+	return "", false, err
 }
 
 // MergeBase returns the best common ancestor of revision and the branch named
