@@ -190,7 +190,7 @@ func rpcOpenRPCMethod(name string, command *cobra.Command) openRPCMethod {
 // choose its successful result contract before discovery can describe it.
 func rpcResultSchema(operation string) map[string]any {
 	switch operation {
-	case "accept", "ticket":
+	case "accept", "merge", "ticket":
 		return ticketIDResultSchema()
 	case "agents":
 		return agentsResultSchema()

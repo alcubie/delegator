@@ -114,6 +114,6 @@ These items belong to the spine product, and not to delegator. See
 - Work in the cloud, and a dashboard on a web page.
 - More than one person, and teams.
 - Input from GitHub, from JIRA, from webhooks or from a schedule.
-- Deployment to a test system before release, automatic merge, or control of a CI system.
+- Deployment to a test system before release, automatic merge (a person can start a merge with `dg ticket merge`), or control of a CI system.
 - Lower cost from batch APIs, or from a selection between models.
 - Tasks that are not code.

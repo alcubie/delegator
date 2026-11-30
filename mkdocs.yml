@@ -48,6 +48,7 @@ nav:
           - depend: reference/dg_ticket_depend.md
           - finish: reference/dg_ticket_finish.md
           - accept: reference/dg_ticket_accept.md
+          - merge: reference/dg_ticket_merge.md
           - cancel: reference/dg_ticket_cancel.md
           - restart: reference/dg_ticket_restart.md
           - chat: reference/dg_ticket_chat.md

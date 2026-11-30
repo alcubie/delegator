@@ -44,6 +44,8 @@ var namedErrors = map[string]error{
 	"errCommitConflicts":          errCommitConflicts,
 	"errDefaultBranchHoldsCommit": errDefaultBranchHoldsCommit,
 	"errCommitAlreadyReported":    errCommitAlreadyReported,
+	"errNotReady":                 errNotReady,
+	"errAlreadyLanded":            errAlreadyLanded,
 	"ErrGitNotOnPath":             project.ErrGitNotOnPath,
 	"ErrNoCommit":                 project.ErrNoCommit,
 	"ErrUnknownCommit":            project.ErrUnknownCommit,
