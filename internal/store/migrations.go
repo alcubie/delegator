@@ -185,12 +185,17 @@ CREATE TABLE agents (
 );
 
 INSERT INTO agents (name, argv, resume_argv, install_hint) VALUES
-  ('claude', '["claude-agent-acp"]', '["claude","--resume","{session}"]', 'Install with: npm install -g @agentclientprotocol/claude-agent-acp'),
-  ('codex', '["codex-acp"]', '["codex","resume","{session}"]', 'Install with: npm install -g @agentclientprotocol/codex-acp'),
-  ('gemini', '["gemini","--experimental-acp"]', '[]', 'Install Gemini CLI so "gemini --experimental-acp" is available on PATH'),
+  ('claude', '["claude-agent-acp"]', '["claude","--resume","{session}"]',
+   'Install with: npm install -g @agentclientprotocol/claude-agent-acp'),
+  ('codex', '["codex-acp"]', '["codex","resume","{session}"]',
+   'Install with: npm install -g @agentclientprotocol/codex-acp'),
+  ('gemini', '["gemini","--experimental-acp"]', '[]',
+   'Install Gemini CLI so "gemini --experimental-acp" is available on PATH'),
   ('opencode', '["opencode","acp"]', '["opencode","--session","{session}"]', 'Install OpenCode'),
-  ('goose', '["goose","acp"]', '["goose","session","--resume","--session-id","{session}"]', 'Install Goose 1.50.1 or later'),
-  ('github-copilot', '["copilot","--acp"]', '["copilot","--resume={session}"]', 'Install GitHub Copilot CLI 1.0.85 or later'),
+  ('goose', '["goose","acp"]', '["goose","session","--resume","--session-id","{session}"]',
+   'Install Goose 1.50.1 or later'),
+  ('github-copilot', '["copilot","--acp"]', '["copilot","--resume={session}"]',
+   'Install GitHub Copilot CLI 1.0.85 or later'),
   ('cursor', '["agent","acp"]', '[]', 'Install Cursor Agent 2026.09.15-d2fe57e or later'),
   ('pi', '["pi-acp"]', '["pi","--session","{session}"]', 'Install Pi 0.85.1 or later and pi-acp 0.0.33 or later');
 

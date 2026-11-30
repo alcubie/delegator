@@ -323,8 +323,9 @@ func mergesCleanlySchema() map[string]any {
 // that reports it describes it the same way.
 func landedSchema() map[string]any {
 	return map[string]any{
-		"type":        []string{"boolean", "null"},
-		"description": "Whether the work of a ready ticket is in the default branch of its project, or null for a ticket that isn't ready, holds no commit, or when Git fails.",
+		"type": []string{"boolean", "null"},
+		"description": "Whether the work of a ready ticket is in the default branch of its project, " +
+			"or null for a ticket that isn't ready, holds no commit, or when Git fails.",
 	}
 }
 

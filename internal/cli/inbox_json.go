@@ -157,7 +157,9 @@ func queueState(running bool) string {
 
 // inboxValue turns the inbox into the value that dg writes. Its unexported
 // fields hold the values the text renderer needs alongside the JSON form.
-func inboxValue(box inbox.Inbox, now time.Time, done time.Duration, merges mergeAnswers, landed landedAnswers) inboxJSON {
+func inboxValue(
+	box inbox.Inbox, now time.Time, done time.Duration, merges mergeAnswers, landed landedAnswers,
+) inboxJSON {
 	return inboxJSON{
 		Queue:     queueState(box.QueueRunning),
 		DoneHours: int(done / time.Hour),
