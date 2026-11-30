@@ -328,7 +328,9 @@ func switchDefaultAgent(s *store.Store, name string) (settingChange, error) {
 	}
 	models, err := probeModels(agent)
 	if err != nil {
-		return settingChange{}, fmt.Errorf("cannot change default_agent to %q while keeping default_model %q: %w", name, model, err)
+		return settingChange{}, fmt.Errorf(
+			"cannot change default_agent to %q while keeping default_model %q: %w", name, model, err,
+		)
 	}
 	if slices.Contains(models, model) {
 		return settingChange{}, s.SetDefaultAgent(name)
@@ -357,7 +359,10 @@ func checkAgent(s *store.Store, name string) error {
 	if _, err := agentExecutable(agent); err != nil {
 		path := "/path/to/" + filepath.Base(agent.Argv[0])
 		configure := commandText([]string{"dg", "agents", "add", agent.Name, "--path", path})
-		return fmt.Errorf("agent %q uses executable %q, but it was not found on PATH.\nInstall it or configure its executable with:\n    %s", agent.Name, agent.Argv[0], configure)
+		return fmt.Errorf(
+			"agent %q uses executable %q, but it was not found on PATH.\nInstall it or configure its executable with:\n    %s",
+			agent.Name, agent.Argv[0], configure,
+		)
 	}
 	return nil
 }
@@ -381,7 +386,9 @@ func checkModel(s *store.Store, model string) error {
 	}
 	if name == "" {
 		selectAgent := commandText([]string{"dg", "config", "set", "default_agent", "NAME"})
-		return fmt.Errorf("model %q cannot be checked while no default agent is selected.\nSelect one with:\n    %s", model, selectAgent)
+		return fmt.Errorf(
+			"model %q cannot be checked while no default agent is selected.\nSelect one with:\n    %s", model, selectAgent,
+		)
 	}
 	agent, err := s.Agent(name)
 	if err != nil {

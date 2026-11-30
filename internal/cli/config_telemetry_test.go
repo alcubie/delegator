@@ -13,7 +13,8 @@ func TestConfigTelemetryPreservesNullableValuesThroughCLIAndRPC(t *testing.T) {
 	dir, work := t.TempDir(), t.TempDir()
 	for _, choice := range []string{"null", "false", "true", "true", "false", "true"} {
 		if choice != "null" {
-			out, err := rpcIn(t, dir, work, fmt.Sprintf(`{"jsonrpc":"2.0","method":"config.set","params":{"args":["telemetry",%s]},"id":1}`, choice))
+			request := fmt.Sprintf(`{"jsonrpc":"2.0","method":"config.set","params":{"args":["telemetry",%s]},"id":1}`, choice)
+			out, err := rpcIn(t, dir, work, request)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -64,7 +65,11 @@ func TestConfigTelemetryPreservesNullableValuesThroughCLIAndRPC(t *testing.T) {
 		if !found {
 			t.Fatal("RPC list omitted telemetry")
 		}
-		for _, hidden := range []string{"instance_id", "consent_start", "last_attempt", "reported_through", "first_consent_date", "installation_acknowledged"} {
+		hiddens := []string{
+			"instance_id", "consent_start", "last_attempt", "reported_through", "first_consent_date",
+			"installation_acknowledged",
+		}
+		for _, hidden := range hiddens {
 			if strings.Contains(out, hidden) {
 				t.Errorf("exposed bookkeeping %s", hidden)
 			}

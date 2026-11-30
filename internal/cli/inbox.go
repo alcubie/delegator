@@ -138,7 +138,9 @@ func dependsOnText(ids []int64) string {
 // writeInbox renders using the supplied time for repeatable elapsed values.
 // done supplies the acceptance window shown in the heading, and merges the
 // answer that marks a ready ticket in conflict.
-func writeInbox(out io.Writer, box inbox.Inbox, mode colourMode, now time.Time, done time.Duration, merges mergeAnswers) {
+func writeInbox(
+	out io.Writer, box inbox.Inbox, mode colourMode, now time.Time, done time.Duration, merges mergeAnswers,
+) {
 	gs := groups(box, done)
 	fmt.Fprintln(out, statusLine(out, box, mode))
 	if empty(gs) {
