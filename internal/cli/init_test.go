@@ -12,7 +12,9 @@ import (
 	"github.com/alcubie/delegator/internal/testfix"
 )
 
-func runInteractiveInit(t *testing.T, dataDir, input string, options initOptions, install adapterInstaller) (string, error) {
+func runInteractiveInit(
+	t *testing.T, dataDir, input string, options initOptions, install adapterInstaller,
+) (string, error) {
 	t.Helper()
 	s, err := store.Open(dataDir)
 	if err != nil {
@@ -57,7 +59,8 @@ func TestInitShowsNumberedAgentNamesInTheSelector(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Choose your default agent", "1. Goose", "2. OpenCode", "Selection [1]", "tokens from your plan"} {
+	wants := []string{"Choose your default agent", "1. Goose", "2. OpenCode", "Selection [1]", "tokens from your plan"}
+	for _, want := range wants {
 		if !strings.Contains(out, want) {
 			t.Errorf("dg init output does not contain %q:\n%s", want, out)
 		}
@@ -135,12 +138,20 @@ func TestInitWithoutAKnownAgentExplainsHowToRegisterOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"No supported Agent Client Protocol (ACP) command was found", "dg agents add NAME --command /path/to/executable", "Setup is incomplete"} {
+	wants := []string{
+		"No supported Agent Client Protocol (ACP) command was found",
+		"dg agents add NAME --command /path/to/executable",
+		"Setup is incomplete",
+	}
+	for _, want := range wants {
 		if !strings.Contains(out, want) {
 			t.Errorf("dg init output does not contain %q:\n%s", want, out)
 		}
 	}
-	for _, unwanted := range []string{"Choose your default agent", "Configure another agent", "Agent name", "Setup complete", "tokens from your plan"} {
+	unwanteds := []string{
+		"Choose your default agent", "Configure another agent", "Agent name", "Setup complete", "tokens from your plan",
+	}
+	for _, unwanted := range unwanteds {
 		if strings.Contains(out, unwanted) {
 			t.Errorf("dg init output contains %q when no agents were found:\n%s", unwanted, out)
 		}
@@ -172,7 +183,14 @@ func TestInitPromptsToInstallAMissingCodexAdapter(t *testing.T) {
 	if !installed {
 		t.Fatal("dg init did not install the selected adapter")
 	}
-	for _, want := range []string{"1. Codex\nSelection", "Delegator uses Agent Client Protocol (ACP) to communicate with Codex while it runs ticket tasks", "The required ACP command codex-acp is not available", "npm install -g @agentclientprotocol/codex-acp? [Y/n]", "Setup complete"} {
+	wants := []string{
+		"1. Codex\nSelection",
+		"Delegator uses Agent Client Protocol (ACP) to communicate with Codex while it runs ticket tasks",
+		"The required ACP command codex-acp is not available",
+		"npm install -g @agentclientprotocol/codex-acp? [Y/n]",
+		"Setup complete",
+	}
+	for _, want := range wants {
 		if !strings.Contains(out, want) {
 			t.Errorf("dg init output does not contain %q:\n%s", want, out)
 		}
@@ -241,7 +259,8 @@ func TestInitOffATerminalRequiresAnAgentFlag(t *testing.T) {
 	if err == nil {
 		t.Fatalf("dg init unexpectedly succeeded off a terminal:\n%s", out)
 	}
-	if want := "dg init requires an interactive terminal; use dg init --agent NAME for scripted setup"; !strings.Contains(err.Error(), want) {
+	want := "dg init requires an interactive terminal; use dg init --agent NAME for scripted setup"
+	if !strings.Contains(err.Error(), want) {
 		t.Errorf("dg init error = %q, want %q", err, want)
 	}
 	for _, unwanted := range []string{"Available agents", "Goose", "OpenCode", "Setup complete"} {

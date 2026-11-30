@@ -177,7 +177,8 @@ func TestTicketEditInvalidInputMatchesRootWithoutChangingTheTicket(t *testing.T)
 			dataDir := t.TempDir()
 			id, repo := editedTicket(t, dataDir, "Before edit", "Before edit.\n")
 			when := ageProse(t, dataDir, id)
-			args := append(append([]string{}, prefix...), fmt.Sprint(id), "--title", "After edit", "--body", "one", "--body-file", "two")
+			args := append(append([]string{}, prefix...),
+				fmt.Sprint(id), "--title", "After edit", "--body", "one", "--body-file", "two")
 
 			if _, err := runIn(t, dataDir, repo, args...); !errors.Is(err, errEditTwoBodies) {
 				t.Fatalf("error = %v, want %v", err, errEditTwoBodies)
@@ -554,7 +555,8 @@ func TestEditARunningTicketIsRefused(t *testing.T) {
 		t.Run(form.name, func(t *testing.T) {
 			dataDir := t.TempDir()
 			id, repo := editedTicket(t, dataDir, "Remove staging infrastructure", "Remove the staging app.\n")
-			if _, err := testfix.OpenStore(t, dataDir).Claim(id, "delegator/1-remove-staging-infrastructure", testAgentID); err != nil {
+			branch := "delegator/1-remove-staging-infrastructure"
+			if _, err := testfix.OpenStore(t, dataDir).Claim(id, branch, testAgentID); err != nil {
 				t.Fatal(err)
 			}
 			testfix.LiveRun(t, dataDir, id)

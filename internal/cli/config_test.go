@@ -37,7 +37,8 @@ func storedAgent(t *testing.T, dataDir string) string {
 func registerFakeAgent(t *testing.T, dataDir, name string, lines ...string) {
 	t.Helper()
 	s := testfix.OpenStore(t, dataDir)
-	if err := s.SaveAgent(store.Agent{Name: name, Argv: []string{testfix.FakeAgent(t), testfix.Script(t, lines...)}}); err != nil {
+	argv := []string{testfix.FakeAgent(t), testfix.Script(t, lines...)}
+	if err := s.SaveAgent(store.Agent{Name: name, Argv: argv}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -53,7 +54,10 @@ func TestConfigShowsDatabaseSettingsAndDescriptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"SETTING", "VALUE", "DESCRIPTION", "│ runs                 │ 3", "│ timeout_minutes      │ 60"} {
+	wants := []string{
+		"SETTING", "VALUE", "DESCRIPTION", "│ runs                 │ 3", "│ timeout_minutes      │ 60",
+	}
+	for _, want := range wants {
 		if !strings.Contains(out, want) {
 			t.Errorf("dg config does not hold %q:\n%s", want, out)
 		}

@@ -70,7 +70,11 @@ func TestAgentsListsAvailableAgentsAndTheirCapabilities(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"NAME", "COMMAND", "PATH", "RESUME", "DEFAULT", "codex", "codex-acp", bin, "yes", "*", "does not prove the agent works"} {
+	wants := []string{
+		"NAME", "COMMAND", "PATH", "RESUME", "DEFAULT", "codex", "codex-acp", bin, "yes", "*",
+		"does not prove the agent works",
+	}
+	for _, want := range wants {
 		if !strings.Contains(out, want) {
 			t.Errorf("agents output does not contain %q:\n%s", want, out)
 		}
@@ -220,7 +224,10 @@ func TestAgentsResultKeepsMissingAgentsWithAndWithoutAll(t *testing.T) {
 }
 
 func TestAgentsRPCArgumentErrorStaysAnErrorEnvelope(t *testing.T) {
-	out, err := rpcIn(t, t.TempDir(), t.TempDir(), `{"jsonrpc":"2.0","method":"agents","params":{"args":["extra"]},"id":"agents"}`)
+	out, err := rpcIn(
+		t, t.TempDir(), t.TempDir(),
+		`{"jsonrpc":"2.0","method":"agents","params":{"args":["extra"]},"id":"agents"}`,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +262,8 @@ func TestRPCDiscoverAgentsResultContract(t *testing.T) {
 }
 
 func TestRPCDiscoverPublishesTheAgentsResultSchema(t *testing.T) {
-	if got, want := openRPCMethodNamed(t, rpcOpenRPC(Root(t.TempDir())), "agents").Result.Schema, agentsResultSchema(); !reflect.DeepEqual(got, want) {
+	method := openRPCMethodNamed(t, rpcOpenRPC(Root(t.TempDir())), "agents")
+	if got, want := method.Result.Schema, agentsResultSchema(); !reflect.DeepEqual(got, want) {
 		t.Errorf("agents result schema = %#v, want %#v", got, want)
 	}
 	published := openRPCMethodNamed(t, rpcDiscover(t), "agents").Result
@@ -291,7 +299,9 @@ func TestAgentsAddStoresCustomCommandAndArguments(t *testing.T) {
 	dataDir := t.TempDir()
 	bin := t.TempDir()
 	command := executable(t, bin, "mine-acp")
-	if _, err := runIn(t, dataDir, t.TempDir(), "agents", "add", "mine", "--command", command, "--arg", "serve", "--arg=--stdio"); err != nil {
+	if _, err := runIn(
+		t, dataDir, t.TempDir(), "agents", "add", "mine", "--command", command, "--arg", "serve", "--arg=--stdio",
+	); err != nil {
 		t.Fatal(err)
 	}
 	agent, err := testfix.OpenStore(t, dataDir).Agent("mine")

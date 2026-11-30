@@ -20,7 +20,9 @@ import (
 var errEditTwoBodies = errors.New("dg edit takes the prose from --body or from --body-file, and got both")
 
 // errEditorAndText rejects mixing editor input with text flags.
-var errEditorAndText = errors.New("dg edit --editor takes the title and the prose from the editor, so it takes no --title, --body or --body-file")
+var errEditorAndText = errors.New(
+	"dg edit --editor takes the title and the prose from the editor, so it takes no --title, --body or --body-file",
+)
 
 // errEditNoForm requires an explicit input method, so scripted calls do not
 // unexpectedly open an editor.
@@ -160,7 +162,9 @@ func editFromEditor(s *store.Store, id int64) error {
 // ticket, editing it could make the report describe different work.
 func refuseEdit(ticket store.Ticket) error {
 	if ticket.Status == store.Running {
-		return fmt.Errorf("ticket %d is running: after the run, use dg ticket chat %d to ask for changes", ticket.ID, ticket.ID)
+		return fmt.Errorf(
+			"ticket %d is running: after the run, use dg ticket chat %d to ask for changes", ticket.ID, ticket.ID,
+		)
 	}
 	return fmt.Errorf("ticket %d is %s: only a ticket in the queue can be changed", ticket.ID, ticket.Status)
 }
