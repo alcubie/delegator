@@ -15,6 +15,18 @@ type ReadyMerge struct {
 	// ConflictRunBase is the commit of the default branch for which a conflict
 	// run started. It is empty for a ticket without one.
 	ConflictRunBase string
+
+	// Branch is the ticket branch, empty for a ticket without one.
+	Branch string
+
+	// LandedCommit is the ticket tip that was found landed, empty when none was.
+	LandedCommit string
+
+	// NotLandedTip and NotLandedBase are the ticket tip and the commit of the
+	// default branch of the last check that found the ticket not landed. Both
+	// are empty for a ticket without such a check.
+	NotLandedTip  string
+	NotLandedBase string
 }
 
 type ReadyProject struct {
@@ -36,7 +48,11 @@ func (s *Store) ReadyMerges() ([]ReadyProject, error) {
 		       tickets.id, tickets.commit_id,
 		       COALESCE(tickets.checked_base_commit, ''),
 		       tickets.checked_merges_cleanly,
-		       COALESCE(tickets.conflict_run_base, '')
+		       COALESCE(tickets.conflict_run_base, ''),
+		       COALESCE(tickets.branch, ''),
+		       COALESCE(tickets.landed_commit, ''),
+		       COALESCE(tickets.not_landed_tip, ''),
+		       COALESCE(tickets.not_landed_base, '')
 		FROM tickets
 		JOIN projects ON projects.id = tickets.project_id
 		WHERE tickets.status = ? AND projects.archived_at IS NULL
@@ -54,7 +70,8 @@ func (s *Store) ReadyMerges() ([]ReadyProject, error) {
 		var verdict sql.NullBool
 		if err := rows.Scan(
 			&p.ID, &p.Path, &p.DefaultBranch, &p.Name, timeColumn{&p.ArchivedAt},
-			&m.ID, &m.Commit, &m.CheckedBase, &verdict, &m.ConflictRunBase); err != nil {
+			&m.ID, &m.Commit, &m.CheckedBase, &verdict, &m.ConflictRunBase,
+			&m.Branch, &m.LandedCommit, &m.NotLandedTip, &m.NotLandedBase); err != nil {
 			return nil, err
 		}
 		if verdict.Valid {
@@ -83,5 +100,24 @@ func (s *Store) SetConflictCheck(id int64, base string, mergesCleanly bool) erro
 // conflict run started, so the next command doesn't start a second run for it.
 func (s *Store) SetConflictRunBase(id int64, base string) error {
 	_, err := s.db.Exec("UPDATE tickets SET conflict_run_base = ? WHERE id = ?", base, id)
+	return err
+}
+
+// SetLanded records the ticket tip that was found landed and clears the not
+// landed check.
+func (s *Store) SetLanded(id int64, tip string) error {
+	_, err := s.db.Exec(
+		"UPDATE tickets SET landed_commit = ?, not_landed_tip = NULL, not_landed_base = NULL WHERE id = ?",
+		tip, id)
+	return err
+}
+
+// SetNotLanded records the ticket tip and the commit of the default branch
+// that the ticket was found not landed against, so the next check of that
+// ticket waits for either to move.
+func (s *Store) SetNotLanded(id int64, tip, base string) error {
+	_, err := s.db.Exec(
+		"UPDATE tickets SET landed_commit = NULL, not_landed_tip = ?, not_landed_base = ? WHERE id = ?",
+		tip, base, id)
 	return err
 }
