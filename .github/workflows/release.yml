@@ -45,6 +45,7 @@ jobs:
         run: |
           go install golang.org/x/tools/cmd/goimports@v0.49.0
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.1
+          go install github.com/walle/lll/cmd/lll@v1.0.1
           python -m pip install --requirement docs/requirements.txt
       - name: Normal checks, committed CLI reference, and documentation site
         run: |
