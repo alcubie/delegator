@@ -430,7 +430,11 @@ func TestOpenMakesTheDatabaseAndTheTables(t *testing.T) {
 		t.Errorf("user_version = %d, want %d", got, len(migrations))
 	}
 
-	for _, name := range []string{"projects", "tickets", "queue_state", "agents", "models", "runs", "ticket_deps", "transitions", "settings", "run_usage"} {
+	tables := []string{
+		"projects", "tickets", "queue_state", "agents", "models", "runs", "ticket_deps", "transitions", "settings",
+		"run_usage",
+	}
+	for _, name := range tables {
 		var got string
 		err := s.db.QueryRow(
 			"SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", name).Scan(&got)
@@ -501,7 +505,8 @@ func TestOpenSeedsTheBuiltInAgents(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"claude", "codex", "cursor", "gemini", "github-copilot", "goose", "opencode", "pi"}; !slices.Equal(got, want) {
+	want := []string{"claude", "codex", "cursor", "gemini", "github-copilot", "goose", "opencode", "pi"}
+	if !slices.Equal(got, want) {
 		t.Errorf("seeded agents = %v, want %v", got, want)
 	}
 	opencode, err := s.Agent("opencode")
@@ -585,7 +590,12 @@ func TestAgentRegistryRoundTripsAndControlsTheDefault(t *testing.T) {
 	if got, err := s.DefaultAgent(); err != nil || got != "" {
 		t.Fatalf("default agent = %q, %v; want no selection", got, err)
 	}
-	want := Agent{Name: "local", Argv: []string{"local-acp", "--stdio"}, Resume: []string{"local", "{session}"}, InstallHint: "install local"}
+	want := Agent{
+		Name:        "local",
+		Argv:        []string{"local-acp", "--stdio"},
+		Resume:      []string{"local", "{session}"},
+		InstallHint: "install local",
+	}
 	if err := s.SaveAgent(want); err != nil {
 		t.Fatal(err)
 	}
@@ -596,7 +606,8 @@ func TestAgentRegistryRoundTripsAndControlsTheDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(got.Argv, want.Argv) || !slices.Equal(got.Resume, want.Resume) || got.InstallHint != want.InstallHint {
+	if !slices.Equal(got.Argv, want.Argv) || !slices.Equal(got.Resume, want.Resume) ||
+		got.InstallHint != want.InstallHint {
 		t.Errorf("agent = %+v, want %+v", got, want)
 	}
 }
