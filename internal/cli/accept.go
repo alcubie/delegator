@@ -40,7 +40,7 @@ func acceptCommand(dataDir *string, workDir string, cfg *config.Config, commandP
 	cmd := &cobra.Command{
 		Use:   "accept [id]",
 		Short: "Close a ready ticket.",
-		Long: "Accept a ready ticket after its branch has been merged, mark it done, attempt to remove its " +
+		Long: "Accept a ready ticket after its work has landed in the default branch, mark it done, attempt to remove its " +
 			"worktree, and start queued work if capacity is available. With no ID, accept the first " +
 			"ready ticket for the selected project.",
 		Example: fmt.Sprintf(`  %s 42
@@ -62,17 +62,18 @@ func acceptCommand(dataDir *string, workDir string, cfg *config.Config, commandP
 				if err != nil {
 					return err
 				}
+				var landed *bool
+				if !force {
+					if landed, err = run.LandedAnswer(s, id); err != nil {
+						return err
+					}
+				}
 				path := run.WorktreePath(*dataDir, id)
 				var worktree run.AcceptanceWorktree
 				err = s.ChangeStatusWithCommit(id, store.Done, func() (string, error) {
-					if !force {
-						if err := project.RequireBranchMerged(
-							ticket.Project.Path,
-							ticket.Branch,
-							ticket.Project.DefaultBranch,
-						); err != nil {
-							return "", err
-						}
+					if !force && (landed == nil || !*landed) {
+						return "", fmt.Errorf("%w: %s is not in %s; use dg accept --force to accept it anyway",
+							project.ErrBranchNotMerged, ticket.Branch, ticket.Project.DefaultBranch)
 					}
 					var err error
 					worktree, err = run.ValidateAcceptanceWorktree(path, force)
@@ -108,7 +109,7 @@ func acceptCommand(dataDir *string, workDir string, cfg *config.Config, commandP
 	cmd.Flags().StringVar(&projectDir, "project", "",
 		"select the project whose first ready ticket to accept when ID is omitted (default: current working directory)")
 	cmd.Flags().BoolVar(&force, "force", false,
-		"skip the merge and clean-worktree checks; removing a dirty worktree loses its uncommitted changes")
+		"skip the landed and clean-worktree checks; removing a dirty worktree loses its uncommitted changes")
 	return rpcOperationCommand("accept", cmd)
 }
 

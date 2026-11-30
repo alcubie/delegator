@@ -96,6 +96,38 @@ func TestAcceptClosesATicketAfterItsBranchIsMerged(t *testing.T) {
 	}
 }
 
+func TestAcceptClosesATicketWhoseWorkLandedByCherryPick(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo := readyTicket(t, dataDir)
+	ticket := commitReadyWork(t, s, dataDir, ticketID)
+	testfix.GitAs(t, repo, "cherry-pick", ticket.Commit)
+
+	if _, err := runIn(t, dataDir, repo, "accept", fmt.Sprint(ticketID)); err != nil {
+		t.Fatal(err)
+	}
+	if got := testfix.ReadTicket(t, dataDir, ticketID).Status; got != store.Done {
+		t.Errorf("status = %q, want %q", got, store.Done)
+	}
+}
+
+func TestAcceptClosesALandedTicketWhoseLocalBranchIsGone(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo := readyTicket(t, dataDir)
+	ticket := commitReadyWork(t, s, dataDir, ticketID)
+	testfix.GitAs(t, repo, "merge", "-q", "--no-ff", "-m", "merge ticket", ticket.Branch)
+	if err := run.RemoveWorktree(dataDir, ticket, false); err != nil {
+		t.Fatal(err)
+	}
+	testfix.GitIn(t, repo, "branch", "-D", ticket.Branch)
+
+	if _, err := runIn(t, dataDir, repo, "accept", fmt.Sprint(ticketID)); err != nil {
+		t.Fatal(err)
+	}
+	if got := testfix.ReadTicket(t, dataDir, ticketID).Status; got != store.Done {
+		t.Errorf("status = %q, want %q", got, store.Done)
+	}
+}
+
 // A ready report is not enough for closure: the person must first put the
 // branch into the project's HEAD. A refusal leaves both durable state and the
 // worktree available for the next review.
@@ -496,8 +528,8 @@ func TestAcceptWithNoIDClosesTheHeadOfReady(t *testing.T) {
 
 	later := queuedIn(t, s, repo, "the ticket that finished last")
 	head := queuedIn(t, s, repo, "the ticket that finished first")
-	finishIn(t, s, head)
-	finishIn(t, s, later)
+	finishAtTipIn(t, s, head)
+	finishAtTipIn(t, s, later)
 	assertReadyOrder(t, s, head, later)
 
 	out, err := runIn(t, dataDir, repo, "accept")

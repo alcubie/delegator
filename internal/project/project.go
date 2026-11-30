@@ -3,7 +3,6 @@
 package project
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -247,30 +246,6 @@ func CommitsAbove(root, base string) (int, error) {
 	return strconv.Atoi(out)
 }
 
-// RequireBranchMerged checks that into contains branch, either by ancestry or
-// by a single commit with an equivalent patch for the entire branch. Partial
-// squashes and squashes containing unrelated changes do not qualify.
-func RequireBranchMerged(root, branch, into string) error {
-	ref := "refs/heads/" + branch
-	intoRef := "refs/heads/" + into
-	merged, err := isAncestor(root, ref, intoRef)
-	if err != nil {
-		return err
-	}
-	if merged {
-		return nil
-	}
-
-	equivalent, err := hasEquivalentSquash(root, ref, intoRef)
-	if err != nil {
-		return err
-	}
-	if equivalent {
-		return nil
-	}
-	return fmt.Errorf("%w: %s is not in %s; use dg accept --force to accept it anyway", ErrBranchNotMerged, branch, into)
-}
-
 // MergesCleanly reports whether revision merges into the branch named by into
 // without a conflict.
 func MergesCleanly(root, revision, into string) (bool, error) {
@@ -463,67 +438,6 @@ func isAncestor(root, ancestor, descendant string) (bool, error) {
 		return false, nil
 	}
 	return false, err
-}
-
-// hasEquivalentSquash compares the full branch diff with each commit added to
-// into since the merge base. A match must cover all branch changes.
-func hasEquivalentSquash(root, branch, into string) (bool, error) {
-	base, err := gitOutput(root, "merge-base", branch, into)
-	if err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
-			return false, nil
-		}
-		return false, err
-	}
-	want, err := stablePatchID(root, "diff", base, branch)
-	if err != nil || want == "" {
-		return false, err
-	}
-
-	commits, err := gitOutput(root, "rev-list", "--no-merges", base+".."+into)
-	if err != nil {
-		return false, err
-	}
-	if commits == "" {
-		return false, nil
-	}
-	for _, commit := range strings.Split(commits, "\n") {
-		got, err := stablePatchID(root, "show", commit)
-		if err != nil {
-			return false, err
-		}
-		if got == want {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
-// stablePatchID returns Git's stable identity for a tree-to-tree diff or one
-// commit. Rename detection and external diff drivers are disabled so the same
-// repository content gives the same patch in both forms.
-func stablePatchID(root, form string, revisions ...string) (string, error) {
-	args := []string{form, "--no-ext-diff", "--no-textconv", "--binary", "--full-index", "--no-renames"}
-	if form == "show" {
-		args = append(args, "--root", "--format=")
-	}
-	patch, err := commandOutput(Command(root, append(args, revisions...)...))
-	if err != nil {
-		return "", err
-	}
-
-	cmd := Command(root, "patch-id", "--stable")
-	cmd.Stdin = bytes.NewReader(patch)
-	out, err := commandOutput(cmd)
-	if err != nil {
-		return "", err
-	}
-	fields := strings.Fields(string(out))
-	if len(fields) == 0 {
-		return "", nil
-	}
-	return fields[0], nil
 }
 
 // RemoveWorktree removes the worktree and its Git registration. Unless force
