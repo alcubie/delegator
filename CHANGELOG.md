@@ -8,6 +8,30 @@ behaves differently. Don't name the function that changed.
 
 # Changelog
 
+## v0.2.0 - 2026-11-30
+
+### Added
+
+- `dg ticket merge <id>` merges the tip of the local ticket branch into the default branch, so you can merge without leaving `dg`. It leaves the ticket ready, and it doesn't accept the ticket or push. It refuses with its own error and a next step when the ticket isn't ready, the work has already landed, the local branch is gone, the checkout isn't on the default branch, tracked files have uncommitted changes, or the branch conflicts. It stops Git after 60 seconds, and when a merge fails it undoes it. Over `dg rpc` it is the `ticket.merge` method.
+- The actions in `ticket.show` now include `merge`. It says whether a merge applies and whether it is available, and when it isn't available it gives the reason `dg ticket merge` would give.
+- `dg ticket show` and the inbox now say when the work of a ready ticket has landed in the default branch. `dg ticket show` writes a `landed` row and the text inbox marks the row "merged". Over `dg rpc`, `ticket.show` and the inbox rows have a `landed` field. It is true or false for a ready ticket with a commit and null otherwise.
+- `dg ticket finish` records the commit the ticket branched from. `dg ticket show` writes it as a `base` row, and `ticket.show` returns it as `base`.
+- `dg ticket diff` and the diff action of `ticket.show` now work for a done ticket. They show the recorded change from its base commit to its commit, even after the worktree and branch are gone.
+- `dg ticket finish` keeps the finished commit under a private ref. After a squash merge and deletion of the ticket branch, Git doesn't prune it, so you can still review the ticket. Several Delegator instances can share one repository without overwriting each other's refs.
+- `dg project add --init` makes a folder into a repository and registers it. It runs `git init` when needed and makes a first commit that holds every file, with `.gitignore` honoured. Over `dg rpc` it is the `init` parameter of `project.add`.
+- `--git-name` and `--git-email` on `dg project add --init` save a Git identity for a person who doesn't have one yet. They never overwrite a name or email that Git already has.
+- `--dry-run` on `dg project add --init` lists the Git commands that `--init` would run, written with long options, and changes nothing.
+
+### Changed
+
+- `dg ticket accept` now accepts a ticket when its work has landed in the default branch, which includes after a rebase or a squash merge. It also works when the local branch was deleted. A ticket without a reported commit now needs `--force`. When Git can't make the check, for example because the project folder moved, accept says it couldn't check and shows the Git error. It no longer reports that the branch isn't merged.
+- `dg ticket accept` now records the tip of the ticket branch as the ticket's commit, so the review of a done ticket includes commits added after finish.
+- A ready ticket whose work has landed no longer gets a conflict check, and Delegator doesn't start a conflict run for it. Its `merges_cleanly` answer is null.
+
+### Fixed
+
+- `dg ticket finish` refuses a commit that the default branch already holds, and refuses the commit of the previous finish while a rerun is in progress. Before, a failed `git commit`, such as one stopped by a pre-commit hook, could make a ticket ready without new work to review.
+
 ## v0.1.1 - 2026-11-20
 
 This section also holds the changes of v0.1.0, which was tagged but not published.
