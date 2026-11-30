@@ -51,7 +51,10 @@ func TestReferencePublishesCanonicalCommandsOnly(t *testing.T) {
 	if err := generate(dir); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"list", "search", "show", "map", "edit", "move", "depend", "finish", "accept", "cancel", "restart", "chat", "pause", "start"} {
+	for _, name := range []string{
+		"list", "search", "show", "map", "edit", "move", "depend", "finish", "accept", "cancel", "restart",
+		"chat", "pause", "start",
+	} {
 		group := "ticket"
 		if name == "pause" || name == "start" {
 			group = "queue"

@@ -140,10 +140,13 @@ func TestSendLostReplyCooldownAndMidnightExpandedRetry(t *testing.T) {
 	}
 	firstReports := reportKindsAndDates(t, batches[0])
 	secondReports := reportKindsAndDates(t, batches[1])
-	if !slices.Equal(firstReports, []string{"installation:2026-09-25", "daily:2026-09-26", "daily:2026-09-27", "daily:2026-09-28"}) {
+	if !slices.Equal(firstReports, []string{
+		"installation:2026-09-25", "daily:2026-09-26", "daily:2026-09-27", "daily:2026-09-28",
+	}) {
 		t.Errorf("first reports = %v", firstReports)
 	}
-	if !slices.Equal(secondReports[:len(firstReports)], firstReports) || secondReports[len(secondReports)-1] != "daily:2026-09-29" {
+	if !slices.Equal(secondReports[:len(firstReports)], firstReports) ||
+		secondReports[len(secondReports)-1] != "daily:2026-09-29" {
 		t.Errorf("expanded retry = %v", secondReports)
 	}
 	state, err := s.TelemetryState()
