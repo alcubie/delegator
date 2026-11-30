@@ -1609,8 +1609,8 @@ func (s *Store) Cancel(id, runID int64) error {
 // position and status timestamp after an amend or rebase. Other statuses
 // return ErrInvalidTicketStateChange.
 //
-// The new commit clears checked_base_commit, checked_merges_cleanly and
-// conflict_run_base, so a conflict check that ran against the previous commit
+// The new commit clears checked_base_commit, checked_merges_cleanly,
+// conflict_run_base and the landed check columns, so a conflict check that ran against the previous commit
 // neither skips the new one as already checked nor leaves its verdict behind,
 // and a conflict run for the previous commit doesn't stop one for the new.
 func (s *Store) FinishTicket(id int64, commit, base, session string) error {
@@ -1629,8 +1629,17 @@ func (s *Store) FinishTicket(id int64, commit, base, session string) error {
 			return err
 		}
 	}
-	if _, err := tx.Exec(
-		"UPDATE tickets SET commit_id = ?, base_commit = NULLIF(?, ''), checked_base_commit = NULL, checked_merges_cleanly = NULL, conflict_run_base = NULL WHERE id = ?", commit, base, id,
+	if _, err := tx.Exec(`
+		UPDATE tickets
+		SET commit_id = ?,
+		    base_commit = NULLIF(?, ''),
+		    checked_base_commit = NULL,
+		    checked_merges_cleanly = NULL,
+		    conflict_run_base = NULL,
+		    landed_commit = NULL,
+		    not_landed_tip = NULL,
+		    not_landed_base = NULL
+		WHERE id = ?`, commit, base, id,
 	); err != nil {
 		return err
 	}
