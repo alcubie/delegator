@@ -204,6 +204,16 @@ vet:
 lint:
     staticcheck -checks=all ./...
 
+# Fail on a tracked Go file with a line over 120 characters. Install
+# github.com/walle/lll with: go install github.com/walle/lll/...@latest
+# lll exits 0 on a long line, so the recipe fails on its output.
+[script("sh")]
+linelength:
+    long=$(git ls-files '*.go' | lll --files --maxlength 120)
+    if [ -n "$long" ]; then
+        echo "$long"; exit 1
+    fi
+
 # Format Go code and update imports with golang.org/x/tools/cmd/goimports.
 fmt:
     goimports -l -w .
@@ -290,7 +300,7 @@ coverhtml: cover
     go tool cover -html=coverage.out -o coverage.html
     @echo "open coverage.html"
 
-check: install-test archivecheck fmtcheck vet lint covercheck docs-check analytics-contract-check release-test changelog-test
+check: install-test archivecheck fmtcheck vet lint linelength covercheck docs-check analytics-contract-check release-test changelog-test
     python3 scripts/test-integration-output.py
 
 clean:
