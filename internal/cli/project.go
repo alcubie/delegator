@@ -28,6 +28,8 @@ var errProjectNameLineBreak = errors.New("a project name is one line, and this o
 // errProjectNameAndClear rejects the two forms together.
 var errGitIdentityNeedsInit = errors.New("--git-name and --git-email go with --init")
 
+var errDryRunNeedsInit = errors.New("--dry-run goes with --init")
+
 var errGitIdentityPair = errors.New("--git-name and --git-email go together: give both or neither")
 
 var errGitIdentityValue = errors.New("--git-name and --git-email each take one non-empty line")
@@ -113,7 +115,7 @@ func projectCommand(dataDir *string, workDir string, cfg *config.Config) *cobra.
 // ticket, so a project with no work yet can still be registered. dir
 // defaults to the current working directory.
 func projectAddCommand(dataDir *string, workDir string, cfg *config.Config) *cobra.Command {
-	var initialize bool
+	var initialize, dryRun bool
 	var gitName, gitEmail string
 	cmd := rpcOperationCommand("project.add", &cobra.Command{
 		Use:   "add [dir]",
@@ -126,11 +128,13 @@ func projectAddCommand(dataDir *string, workDir string, cfg *config.Config) *cob
 			"repository with a commit is added as it is. --init refuses when Git cannot name the author of a " +
 			"commit, and then it changes nothing. With --git-name and --git-email, given together and only with --init, " +
 			"it first saves them with git config --global as the identity of Git, for every project. A name or an " +
-			"email that Git already has stays as it is.",
+			"email that Git already has stays as it is. With --dry-run, and only with --init, it changes nothing " +
+			"and lists the Git commands that --init would run, one per line.",
 		Example: `  dg project add
   dg project add ~/projects/widget
   dg project add --init ~/projects/notes
-  dg project add --init --git-name "Ada Lovelace" --git-email ada@example.com ~/projects/notes`,
+  dg project add --init --git-name "Ada Lovelace" --git-email ada@example.com ~/projects/notes
+  dg project add --init --dry-run ~/projects/notes`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var arg string
@@ -139,6 +143,27 @@ func projectAddCommand(dataDir *string, workDir string, cfg *config.Config) *cob
 			}
 			if err := checkGitIdentityFlags(cmd, initialize, gitName, gitEmail); err != nil {
 				return err
+			}
+			if dryRun && !initialize {
+				return errDryRunNeedsInit
+			}
+			if dryRun {
+				var steps []string
+				if err := withStore(*dataDir, cfg, func(s *store.Store) error {
+					dir, err := ticketProjectDir(s, workDir, arg)
+					if err != nil {
+						return err
+					}
+					steps, err = project.InitSteps(dir, gitName, gitEmail)
+					return err
+				}); err != nil {
+					return err
+				}
+				return writeValue(cmd.OutOrStdout(), steps, false, func(out io.Writer) {
+					for _, step := range steps {
+						fmt.Fprintln(out, step)
+					}
+				})
 			}
 			var value projectJSON
 			if err := withStore(*dataDir, cfg, func(s *store.Store) error {
@@ -167,6 +192,8 @@ func projectAddCommand(dataDir *string, workDir string, cfg *config.Config) *cob
 	})
 	cmd.Flags().BoolVar(&initialize, "init", false,
 		"make the folder a repository with a first commit when it is not one")
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false,
+		"list the Git commands that --init would run and change nothing, with --init")
 	cmd.Flags().StringVar(&gitName, "git-name", "", "save this as the Git user.name when Git has none, with --init")
 	cmd.Flags().StringVar(&gitEmail, "git-email", "", "save this as the Git user.email when Git has none, with --init")
 	return cmd
@@ -434,6 +461,15 @@ func projectResultSchema() map[string]any {
 		"required":             []string{"id", "name", "path", "default_branch", "archived"},
 		"additionalProperties": true,
 	}
+}
+
+// projectAddResultSchema describes the project that project.add returns, or
+// the steps that a dry run lists.
+func projectAddResultSchema() map[string]any {
+	return map[string]any{"oneOf": []any{
+		projectResultSchema(),
+		map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+	}}
 }
 
 // projectListResultSchema describes the array of projects returned by

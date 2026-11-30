@@ -31,6 +31,7 @@ const (
 	codeGitIdentityPair
 	codeGitIdentityValue
 	codeCommitAlreadyReported
+	codeDryRunNeedsInit
 )
 
 const (
@@ -78,6 +79,7 @@ var errorCodes = map[error]int{
 	errProjectNameLineBreak:           codeProjectNameLineBreak,
 	errProjectNameAndClear:            codeProjectNameAndClear,
 	errGitIdentityNeedsInit:           codeGitIdentityNeedsInit,
+	errDryRunNeedsInit:                codeDryRunNeedsInit,
 	errGitIdentityPair:                codeGitIdentityPair,
 	errGitIdentityValue:               codeGitIdentityValue,
 	errProjectArchived:                codeProjectArchived,

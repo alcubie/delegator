@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -526,44 +527,84 @@ func Init(dir string) error {
 // git config --global, and it leaves a name or an email that Git already has
 // as it is.
 func InitWithIdentity(dir, name, email string) error {
+	plan, err := planInit(dir, name, email)
+	if err != nil {
+		return err
+	}
+	for _, args := range plan.identity {
+		if _, err := gitOutput(plan.root, args...); err != nil {
+			return err
+		}
+	}
+	if len(plan.identity) > 0 || plan.identityMissing {
+		if _, err := gitOutput(plan.root, "var", "GIT_AUTHOR_IDENT"); err != nil {
+			return ErrNoGitIdentity
+		}
+	}
+	for _, args := range plan.commands {
+		if _, err := gitOutput(plan.root, args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// InitSteps lists, in order, the Git commands that InitWithIdentity would run
+// for dir, each written as a person would type it inside the folder. It
+// changes nothing, and it doesn't refuse when Git cannot name an author.
+func InitSteps(dir, name, email string) ([]string, error) {
+	plan, err := planInit(dir, name, email)
+	if err != nil {
+		return nil, err
+	}
+	steps := []string{}
+	for _, args := range append(append([][]string{}, plan.identity...), plan.commands...) {
+		steps = append(steps, shellCommand(append([]string{"git"}, args...)))
+	}
+	return steps, nil
+}
+
+type initPlan struct {
+	root            string
+	identity        [][]string
+	identityMissing bool
+	commands        [][]string
+}
+
+func planInit(dir, name, email string) (initPlan, error) {
 	root, err := Root(dir)
 	notRepository := errors.Is(err, ErrNotARepository)
 	switch {
 	case notRepository:
 		root = dir
 	case err != nil:
-		return err
+		return initPlan{}, err
 	default:
 		if _, err := FirstCommit(root); err == nil {
-			return nil
+			return initPlan{root: root}, nil
 		} else if !errors.Is(err, ErrNoCommit) {
-			return err
+			return initPlan{}, err
 		}
 	}
+	plan := initPlan{root: root}
 	if _, err := gitOutput(root, "var", "GIT_AUTHOR_IDENT"); err != nil {
 		if errors.Is(err, exec.ErrNotFound) {
-			return ErrGitNotOnPath
+			return initPlan{}, ErrGitNotOnPath
 		}
-		if err := saveIdentity(root, name, email); err != nil {
-			return err
-		}
-		if _, err := gitOutput(root, "var", "GIT_AUTHOR_IDENT"); err != nil {
-			return ErrNoGitIdentity
-		}
+		plan.identityMissing = true
+		plan.identity = identitySteps(root, name, email)
 	}
 	if notRepository {
-		if _, err := gitOutput(root, "init"); err != nil {
-			return err
-		}
+		plan.commands = append(plan.commands, []string{"init"})
 	}
-	if _, err := gitOutput(root, "add", "-A"); err != nil {
-		return err
-	}
-	_, err = gitOutput(root, "commit", "--allow-empty", "-m", "Initial commit")
-	return err
+	plan.commands = append(plan.commands,
+		[]string{"add", "-A"},
+		[]string{"commit", "--allow-empty", "-m", "Initial commit"})
+	return plan, nil
 }
 
-func saveIdentity(root, name, email string) error {
+func identitySteps(root, name, email string) [][]string {
+	var steps [][]string
 	for _, field := range []struct{ key, value string }{{"user.name", name}, {"user.email", email}} {
 		if field.value == "" {
 			continue
@@ -571,9 +612,21 @@ func saveIdentity(root, name, email string) error {
 		if have, _ := gitOutput(root, "config", field.key); have != "" {
 			continue
 		}
-		if _, err := gitOutput(root, "config", "--global", field.key, field.value); err != nil {
-			return err
+		steps = append(steps, []string{"config", "--global", field.key, field.value})
+	}
+	return steps
+}
+
+var shellSafe = regexp.MustCompile(`^[A-Za-z0-9_@%+=:,./-]+$`)
+
+func shellCommand(words []string) string {
+	quoted := make([]string, len(words))
+	for i, word := range words {
+		if shellSafe.MatchString(word) {
+			quoted[i] = word
+		} else {
+			quoted[i] = "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
 		}
 	}
-	return nil
+	return strings.Join(quoted, " ")
 }

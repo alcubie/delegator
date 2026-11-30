@@ -1330,3 +1330,56 @@ func TestRPCDiscoverPublishesProjectRestore(t *testing.T) {
 		t.Errorf("project.restore method = %#v, want its help text", method)
 	}
 }
+
+func TestProjectAddDryRunListsTheStepsAndChangesNothing(t *testing.T) {
+	globalGitConfig(t, "")
+	dir := t.TempDir()
+
+	out, err := runIn(t, t.TempDir(), t.TempDir(), "project", "add", "--init", "--dry-run",
+		"--git-name", "Ada Lovelace", "--git-email", "ada@example.com", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "git config --global user.name 'Ada Lovelace'\n" +
+		"git config --global user.email ada@example.com\n" +
+		"git init\ngit add -A\ngit commit --allow-empty -m 'Initial commit'\n"
+	if out != want {
+		t.Errorf("out = %q, want %q", out, want)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".git")); !os.IsNotExist(err) {
+		t.Errorf(".git stat err = %v, want not exist", err)
+	}
+}
+
+func TestProjectAddDryRunListsNothingForARepositoryWithACommit(t *testing.T) {
+	dir := testfix.Repo(t, "main")
+
+	out, err := runIn(t, t.TempDir(), t.TempDir(), "project", "add", "--init", "--dry-run", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != "" {
+		t.Errorf("out = %q, want nothing", out)
+	}
+}
+
+func TestProjectAddDryRunGoesWithInit(t *testing.T) {
+	_, err := runIn(t, t.TempDir(), t.TempDir(), "project", "add", "--dry-run", t.TempDir())
+	if !errors.Is(err, errDryRunNeedsInit) {
+		t.Errorf("err = %v, want %v", err, errDryRunNeedsInit)
+	}
+}
+
+func TestProjectAddDryRunOverRPC(t *testing.T) {
+	globalGitConfig(t, "[user]\n\tname = Grace\n\temail = grace@example.com\n")
+	dir := t.TempDir()
+	request := fmt.Sprintf(`{"jsonrpc":"2.0","method":"project.add","params":{"args":[%q],"init":true,"dry-run":true},"id":1}`, dir)
+	out, err := rpcIn(t, t.TempDir(), t.TempDir(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := rpcObject(t, out)["result"].([]any)
+	if len(got) != 3 || got[0] != "git init" {
+		t.Errorf("result = %#v", got)
+	}
+}

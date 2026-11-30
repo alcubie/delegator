@@ -95,6 +95,9 @@ func rpcOpenRPCMethod(name string, command *cobra.Command) openRPCMethod {
 	if operation == "config.get" {
 		method.Result.Description = "The requested setting value. Its JSON type depends on the setting and is string, boolean, or null."
 	}
+	if operation == "project.add" {
+		method.Result.Description = "The project, or with the `dry-run` flag an array of the Git commands that `init` would run, in order, each as one string."
+	}
 	if operation == "agents" {
 		method.Result.Description = "Every registered agent, in the order of the terminal list, including those without their executable on PATH. The `all` flag selects what the terminal list shows and leaves this result alone."
 	}
@@ -199,7 +202,9 @@ func rpcResultSchema(operation string) map[string]any {
 		return listResultSchema()
 	case "map":
 		return mapResultSchema()
-	case "project.add", "project.archive", "project.rename", "project.restore":
+	case "project.add":
+		return projectAddResultSchema()
+	case "project.archive", "project.rename", "project.restore":
 		return projectResultSchema()
 	case "project.list":
 		return projectListResultSchema()
