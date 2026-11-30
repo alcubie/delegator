@@ -865,7 +865,8 @@ func TestRunShowJSONReportsNoMergeAnswerForALandedTicket(t *testing.T) {
 	testfix.GitIn(t, repo, "merge", "--no-ff", "-m", "merge the ticket", ticket.Branch)
 	shown := showJSON(t, dataDir, repo, fmt.Sprint(id))
 	if shown["landed"] != true || shown["merges_cleanly"] != nil {
-		t.Errorf("landed = %#v, merges_cleanly = %#v after the merge, want true and null", shown["landed"], shown["merges_cleanly"])
+		t.Errorf("landed = %#v, merges_cleanly = %#v after the merge, want true and null",
+			shown["landed"], shown["merges_cleanly"])
 	}
 }
 
