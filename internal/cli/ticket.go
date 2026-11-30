@@ -79,6 +79,7 @@ func ticketCommand(dataDir *string, workDir string, cfg *config.Config) *cobra.C
 	cmd.AddCommand(dependCommand(dataDir, cfg, "dg ticket depend"))
 	cmd.AddCommand(finishCommand(dataDir, cfg, "dg ticket finish"))
 	cmd.AddCommand(acceptCommand(dataDir, workDir, cfg, "dg ticket accept"))
+	cmd.AddCommand(mergeCommand(dataDir, cfg, "dg ticket merge"))
 	cmd.AddCommand(cancelCommand(dataDir, cfg, "dg ticket cancel"))
 	cmd.AddCommand(restartCommand(dataDir, cfg, "dg ticket restart"))
 	cmd.AddCommand(chatCommand(dataDir, workDir, cfg))

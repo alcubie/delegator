@@ -1,0 +1,160 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/alcubie/delegator/internal/project"
+	"github.com/alcubie/delegator/internal/store"
+	"github.com/alcubie/delegator/internal/testfix"
+)
+
+func mergeReady(t *testing.T) (dataDir string, id int64, repo string, s *store.Store) {
+	t.Helper()
+	testfix.UseGitIdentity(t)
+	dataDir = t.TempDir()
+	s, id, repo = readyTicket(t, dataDir)
+	commitReadyWork(t, s, dataDir, id)
+	return dataDir, id, repo, s
+}
+
+func merge(t *testing.T, dataDir, repo string, id int64) error {
+	t.Helper()
+	_, err := runIn(t, dataDir, repo, "ticket", "merge", fmt.Sprint(id))
+	return err
+}
+
+func TestMergeMergesTheBranchAndLeavesTheTicketReady(t *testing.T) {
+	dataDir, id, repo, _ := mergeReady(t)
+	ticket := testfix.ReadTicket(t, dataDir, id)
+
+	out, err := runIn(t, dataDir, repo, "ticket", "merge", fmt.Sprint(id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != "" {
+		t.Errorf("out = %q, want nothing", out)
+	}
+	if _, err := os.Stat(filepath.Join(repo, ticketWorkFile)); err != nil {
+		t.Errorf("the merged file is not in the checkout: %v", err)
+	}
+	if got := testfix.ReadTicket(t, dataDir, id).Status; got != store.Ready {
+		t.Errorf("status = %q, want %q", got, store.Ready)
+	}
+	landed, err := project.Landed(repo, ticket.Branch, ticket.Project.DefaultBranch)
+	if err != nil || !landed {
+		t.Errorf("landed = %v, err = %v, want landed", landed, err)
+	}
+}
+
+func TestMergeIncludesACommitAddedAfterFinish(t *testing.T) {
+	dataDir, id, repo, _ := mergeReady(t)
+	testfix.CommitFileIn(t, filepath.Join(dataDir, "worktrees", fmt.Sprint(id)), "later.txt", "later\n", "later work")
+
+	if err := merge(t, dataDir, repo, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(repo, "later.txt")); err != nil {
+		t.Errorf("the commit added after finish is not merged: %v", err)
+	}
+}
+
+func TestMergeRefusesATicketThatIsNotReady(t *testing.T) {
+	testfix.UseGitIdentity(t)
+	dataDir := t.TempDir()
+	_, id, repo := queuedTicket(t, dataDir)
+
+	err := merge(t, dataDir, repo, id)
+	if !errors.Is(err, errNotReady) || ErrorCode(err) != codeNotReady {
+		t.Errorf("err = %v, want errNotReady", err)
+	}
+}
+
+func TestMergeRefusesATicketThatLanded(t *testing.T) {
+	dataDir, id, repo, _ := mergeReady(t)
+	if err := merge(t, dataDir, repo, id); err != nil {
+		t.Fatal(err)
+	}
+
+	err := merge(t, dataDir, repo, id)
+	if !errors.Is(err, errAlreadyLanded) || !strings.Contains(err.Error(), "dg ticket accept") {
+		t.Errorf("err = %v, want errAlreadyLanded that names accept", err)
+	}
+}
+
+func TestMergeRefusesWhenTheCheckoutIsNotOnTheDefaultBranch(t *testing.T) {
+	dataDir, id, repo, _ := mergeReady(t)
+	testfix.GitIn(t, repo, "switch", "-q", "-c", "elsewhere")
+
+	err := merge(t, dataDir, repo, id)
+	if !errors.Is(err, project.ErrNotOnDefaultBranch) || !strings.Contains(err.Error(), "git switch") {
+		t.Errorf("err = %v, want ErrNotOnDefaultBranch with the step for the terminal", err)
+	}
+}
+
+func TestMergeRefusesWhenTheCheckoutHasUncommittedChanges(t *testing.T) {
+	dataDir, id, repo, _ := mergeReady(t)
+	testfix.CommitFileIn(t, repo, "tracked.txt", "one\n", "add a tracked file")
+	tracked := filepath.Join(repo, "tracked.txt")
+	if err := os.WriteFile(tracked, []byte("changed\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	err := merge(t, dataDir, repo, id)
+	if !errors.Is(err, project.ErrWorktreeDirty) {
+		t.Errorf("err = %v, want ErrWorktreeDirty", err)
+	}
+}
+
+func TestMergeRefusesWhenTheBranchIsGone(t *testing.T) {
+	dataDir, id, repo, _ := mergeReady(t)
+	ticket := testfix.ReadTicket(t, dataDir, id)
+	testfix.GitIn(t, repo, "worktree", "remove", "--force", filepath.Join(dataDir, "worktrees", fmt.Sprint(id)))
+	testfix.GitIn(t, repo, "branch", "-D", ticket.Branch)
+
+	err := merge(t, dataDir, repo, id)
+	if !errors.Is(err, project.ErrBranchMissing) {
+		t.Errorf("err = %v, want ErrBranchMissing", err)
+	}
+}
+
+func TestMergeRefusesAConflictAndLeavesTheCheckoutAsItWas(t *testing.T) {
+	dataDir, id, repo, _ := mergeReady(t)
+	testfix.CommitFileIn(t, repo, ticketWorkFile, "another change\n", "conflicting work")
+	before := testfix.GitOut(t, repo, "rev-parse", "HEAD")
+
+	err := merge(t, dataDir, repo, id)
+	if !errors.Is(err, project.ErrMergeConflict) || !strings.Contains(err.Error(), "git merge") {
+		t.Errorf("err = %v, want ErrMergeConflict with the step for the terminal", err)
+	}
+	if after := testfix.GitOut(t, repo, "rev-parse", "HEAD"); after != before {
+		t.Errorf("HEAD = %s, want %s", after, before)
+	}
+}
+
+func TestMergeAdvisesTheTerminalOnATimeLimit(t *testing.T) {
+	ticket := store.Ticket{ID: 7, Branch: "b", Project: store.Project{Path: "/p", DefaultBranch: "main"}}
+	err := withMergeAdvice(project.ErrMergeTimedOut, ticket)
+	if ErrorCode(err) != codeMergeTimedOut || !strings.Contains(err.Error(), "git merge b") {
+		t.Errorf("err = %v, code = %d", err, ErrorCode(err))
+	}
+}
+
+func TestMergeIsAnRPCMethod(t *testing.T) {
+	dataDir, id, repo, _ := mergeReady(t)
+	request := fmt.Sprintf(`{"jsonrpc":"2.0","method":"ticket.merge","params":{"args":[%d]},"id":1}`, id)
+
+	out, err := rpcIn(t, dataDir, repo, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := rpcObject(t, out)
+	result, _ := response["result"].(map[string]any)
+	if response["error"] != nil || result["id"] != float64(id) {
+		t.Errorf("response = %#v, want the ticket id", response)
+	}
+}
