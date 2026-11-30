@@ -49,6 +49,39 @@ func mergeCommand(dataDir *string, cfg *config.Config, commandPath string) *cobr
 }
 
 func mergeTicket(s *store.Store, ticket store.Ticket) error {
+	if err := mergeStateRefusal(s, ticket); err != nil {
+		return err
+	}
+	return withMergeAdvice(project.Merge(ticket.Project.Path, ticket.Branch, ticket.Project.DefaultBranch), ticket)
+}
+
+// mergeRefusal returns why a ticket can't merge, whatever the state of the
+// project checkout, or nil. The merge action of ticket.show asks it, and dg
+// ticket merge enforces the same rule: mergeStateRefusal, then project.Merge.
+func mergeRefusal(s *store.Store, ticket store.Ticket) error {
+	if err := mergeStateRefusal(s, ticket); err != nil {
+		return err
+	}
+	path, branch, into := ticket.Project.Path, ticket.Branch, ticket.Project.DefaultBranch
+	return withMergeAdvice(project.CheckMergeable(path, branch, into), ticket)
+}
+
+// mergeAction is the merge entry of the actions of ticket.show. It applies to
+// a ready ticket with a commit, and mergeRefusal gives the reason it isn't
+// available.
+func mergeAction(s *store.Store, ticket store.Ticket) actionJSON {
+	applicable := ticket.Status == store.Ready && ticket.Commit != ""
+	refusal := mergeRefusal(s, ticket)
+	if !applicable && refusal == nil {
+		refusal = errors.New("the ticket has no commit to merge")
+	}
+	if refusal != nil {
+		return actionJSON{Applicable: applicable, Reason: nullable(refusal.Error())}
+	}
+	return actionJSON{Applicable: true, Available: true}
+}
+
+func mergeStateRefusal(s *store.Store, ticket store.Ticket) error {
 	branch, into := ticket.Branch, ticket.Project.DefaultBranch
 	if ticket.Status != store.Ready {
 		return fmt.Errorf("%w: it is %s; only a ready ticket merges", errNotReady, ticket.Status)
@@ -63,7 +96,7 @@ func mergeTicket(s *store.Store, ticket store.Ticket) error {
 	if landed != nil && *landed {
 		return fmt.Errorf("%w: %s is in %s; run dg ticket accept %d", errAlreadyLanded, branch, into, ticket.ID)
 	}
-	return withMergeAdvice(project.Merge(ticket.Project.Path, branch, into), ticket)
+	return nil
 }
 
 // withMergeAdvice adds to a refusal of the merge what the person does in a
