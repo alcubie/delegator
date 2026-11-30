@@ -51,7 +51,9 @@ func terminal(args []string, answer string) (string, error) {
 	defer outRead.Close()
 	defer outWrite.Close()
 	var console windows.Handle
-	if err := windows.CreatePseudoConsole(windows.Coord{X: 240, Y: 60}, windows.Handle(inRead.Fd()), windows.Handle(outWrite.Fd()), 0, &console); err != nil {
+	if err := windows.CreatePseudoConsole(
+		windows.Coord{X: 240, Y: 60}, windows.Handle(inRead.Fd()), windows.Handle(outWrite.Fd()), 0, &console,
+	); err != nil {
 		return "", err
 	}
 	defer func() {
@@ -67,7 +69,9 @@ func terminal(args []string, answer string) (string, error) {
 	// This attribute takes the opaque handle itself, unlike most attributes,
 	// which take a pointer to their value. Load its bits without uintptr casts.
 	consolePointer := *(*unsafe.Pointer)(unsafe.Pointer(&console))
-	if err := attributes.Update(windows.PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, consolePointer, unsafe.Sizeof(console)); err != nil {
+	if err := attributes.Update(
+		windows.PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, consolePointer, unsafe.Sizeof(console),
+	); err != nil {
 		return "", err
 	}
 	startup := windows.StartupInfoEx{ProcThreadAttributeList: attributes.List()}
@@ -80,7 +84,9 @@ func terminal(args []string, answer string) (string, error) {
 		return "", err
 	}
 	var process windows.ProcessInformation
-	if err := windows.CreateProcess(nil, command, nil, nil, false, windows.EXTENDED_STARTUPINFO_PRESENT, nil, nil, &startup.StartupInfo, &process); err != nil {
+	if err := windows.CreateProcess(
+		nil, command, nil, nil, false, windows.EXTENDED_STARTUPINFO_PRESENT, nil, nil, &startup.StartupInfo, &process,
+	); err != nil {
 		return "", err
 	}
 	defer windows.CloseHandle(process.Process)
@@ -178,7 +184,8 @@ func run() error {
 		} else {
 			output, err = terminal(args, scenario.answer)
 		}
-		if err != nil || !strings.Contains(output, scenario.want) || !strings.Contains(output, "SESSION PASS: "+scenario.name) {
+		if err != nil || !strings.Contains(output, scenario.want) ||
+			!strings.Contains(output, "SESSION PASS: "+scenario.name) {
 			return fmt.Errorf("%s: %v; expected %q and session pass marker\n%s", scenario.name, err, scenario.want, output)
 		}
 		if scenario.answer == "" && strings.Contains(output, "Choose your default agent:") {

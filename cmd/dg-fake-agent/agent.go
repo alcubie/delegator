@@ -56,7 +56,10 @@ func (a *fakeAgent) Initialize(context.Context, acp.InitializeRequest) (acp.Init
 // NewSession issues the next id of this process.
 func (a *fakeAgent) NewSession(context.Context, acp.NewSessionRequest) (acp.NewSessionResponse, error) {
 	a.sessions++
-	return acp.NewSessionResponse{SessionId: acp.SessionId("fake-" + strconv.Itoa(a.sessions)), ConfigOptions: a.modelOptions()}, nil
+	return acp.NewSessionResponse{
+		SessionId:     acp.SessionId("fake-" + strconv.Itoa(a.sessions)),
+		ConfigOptions: a.modelOptions(),
+	}, nil
 }
 
 // LoadSession replays history before replying, as ACP requires. It accepts
@@ -81,7 +84,9 @@ func (a *fakeAgent) Prompt(ctx context.Context, p acp.PromptRequest) (acp.Prompt
 
 // take executes actions and returns the stop reason and ACP usage. Without an
 // explicit stop action, the turn ends normally.
-func (a *fakeAgent) take(ctx context.Context, id acp.SessionId, actions []string, prompt string) (acp.StopReason, *acp.Usage, error) {
+func (a *fakeAgent) take(
+	ctx context.Context, id acp.SessionId, actions []string, prompt string,
+) (acp.StopReason, *acp.Usage, error) {
 	var usage *acp.Usage
 	for _, action := range actions {
 		verb, rest, _ := strings.Cut(action, " ")
@@ -237,7 +242,9 @@ func (a *fakeAgent) ListSessions(context.Context, acp.ListSessionsRequest) (acp.
 func (a *fakeAgent) ResumeSession(context.Context, acp.ResumeSessionRequest) (acp.ResumeSessionResponse, error) {
 	return acp.ResumeSessionResponse{}, nil
 }
-func (a *fakeAgent) SetSessionConfigOption(_ context.Context, p acp.SetSessionConfigOptionRequest) (acp.SetSessionConfigOptionResponse, error) {
+func (a *fakeAgent) SetSessionConfigOption(
+	_ context.Context, p acp.SetSessionConfigOptionRequest,
+) (acp.SetSessionConfigOptionResponse, error) {
 	if p.ValueId != nil && p.ValueId.ConfigId == "model" {
 		for _, model := range a.script.models {
 			if string(p.ValueId.Value) == model {

@@ -49,10 +49,12 @@ func TestMachineIDPlatformReadersNormalizeAndSeparateSources(t *testing.T) {
 						}
 						return []byte("    \"IOPlatformUUID\" = \"AABBCCDD-1122-3344-5566-77889900AABB\"\n"), nil
 					case "windows":
-						if name != "reg.exe" || !slices.Equal(args, []string{"query", `HKLM\SOFTWARE\Microsoft\Cryptography`, "/v", "MachineGuid", "/reg:64"}) {
+						wantArgs := []string{"query", `HKLM\SOFTWARE\Microsoft\Cryptography`, "/v", "MachineGuid", "/reg:64"}
+						if name != "reg.exe" || !slices.Equal(args, wantArgs) {
 							t.Fatalf("unexpected command %s %v", name, args)
 						}
-						return []byte("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography\r\n    MachineGuid    REG_SZ    aabbccdd-1122-3344-5566-77889900aabb\r\n"), nil
+						return []byte("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography\r\n" +
+							"    MachineGuid    REG_SZ    aabbccdd-1122-3344-5566-77889900aabb\r\n"), nil
 					default:
 						t.Fatal("Linux must not execute a command")
 						return nil, nil
@@ -160,7 +162,9 @@ func TestNormalizeMachineID(t *testing.T) {
 
 func TestInvalidOSIdentifiersFallBack(t *testing.T) {
 	yes := true
-	for _, raw := range []string{"", "uninitialized", strings.Repeat("0", 32), strings.Repeat("f", 32), strings.Repeat("g", 32)} {
+	for _, raw := range []string{
+		"", "uninitialized", strings.Repeat("0", 32), strings.Repeat("f", 32), strings.Repeat("g", 32),
+	} {
 		for _, goos := range []string{"linux", "darwin", "windows"} {
 			readers := machineReaders{
 				readFile: func(string) ([]byte, error) { return []byte(raw), nil },

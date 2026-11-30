@@ -102,7 +102,8 @@ func checkTopLevelNames(dist string, want []string) error {
 	var got []string
 	for _, entry := range entries {
 		name := entry.Name()
-		if !entry.IsDir() && (strings.HasSuffix(name, ".tar.gz") || strings.HasSuffix(name, ".zip") || strings.HasSuffix(name, "_checksums.txt")) {
+		if !entry.IsDir() && (strings.HasSuffix(name, ".tar.gz") || strings.HasSuffix(name, ".zip") ||
+			strings.HasSuffix(name, "_checksums.txt")) {
 			got = append(got, name)
 		}
 	}

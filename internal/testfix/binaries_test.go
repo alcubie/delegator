@@ -87,7 +87,8 @@ func TestHelperBinaryCachesBuildFailureWithDiagnostics(t *testing.T) {
 			t.Fatalf("failed build returned %q, failed = %v", path, f.failed)
 		}
 	}
-	if binary.err == nil || !strings.Contains(binary.err.Error(), "go build github.com/alcubie/delegator/cmd/dg: exit status 1: compiler-diagnostic") {
+	if binary.err == nil || !strings.Contains(binary.err.Error(),
+		"go build github.com/alcubie/delegator/cmd/dg: exit status 1: compiler-diagnostic") {
 		t.Fatalf("build error lost command or compiler output: %v", binary.err)
 	}
 	if got, err := os.ReadFile(log); err != nil || strings.Count(string(got), "\n") != 1 {
@@ -132,7 +133,8 @@ func TestHelperBinaryRejectsInvalidSuppliedPathWithoutFallingBack(t *testing.T) 
 	if got := binary.get(f, "dg"); got != "" || !f.failed {
 		t.Fatalf("invalid supplied helper returned %q, failed = %v", got, f.failed)
 	}
-	if binary.err == nil || !strings.Contains(binary.err.Error(), dgEnv+"=\""+path+"\"") || !strings.Contains(binary.err.Error(), "no such file") {
+	if binary.err == nil || !strings.Contains(binary.err.Error(), dgEnv+"=\""+path+"\"") ||
+		!strings.Contains(binary.err.Error(), "no such file") {
 		t.Fatalf("invalid supplied helper error = %v", binary.err)
 	}
 	if _, err := os.Stat(log); !os.IsNotExist(err) {

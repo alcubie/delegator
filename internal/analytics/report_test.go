@@ -78,7 +78,8 @@ INSERT INTO runs (ticket_id, agent_id, started_at, ended_at, exit_code) VALUES
 		t.Fatalf("report dates = %#v", reportDates(reports))
 	}
 	sep30, oct1, oct2, oct3 := reports[0].Data, reports[1].Data, reports[2].Data, reports[3].Data
-	if sep30.TicketsCreated != 1 || sep30.RunsStarted != 1 || sep30.RunsEnded != 0 || sep30.RunsStartedByAgent["custom"] != 1 {
+	if sep30.TicketsCreated != 1 || sep30.RunsStarted != 1 || sep30.RunsEnded != 0 ||
+		sep30.RunsStartedByAgent["custom"] != 1 {
 		t.Errorf("September 30 = %+v", sep30)
 	}
 	if oct1.TicketsFirstReady != 1 || oct1.RunsStarted != 2 || oct1.RunsEnded != 1 ||
@@ -121,7 +122,9 @@ INSERT INTO runs (ticket_id, agent_id, started_at, ended_at, exit_code) VALUES
 	if changed[0].Data.Version != "development" || changed[0].Data.OS != "other" || changed[0].Data.MachineID != nil {
 		t.Errorf("unsafe metadata was not normalized: %+v", changed[0].Data)
 	}
-	if _, err := db.Exec(`UPDATE telemetry_state SET consent_start = '2026-10-02T00:00:00Z', reported_through = NULL`); err != nil {
+	if _, err := db.Exec(
+		`UPDATE telemetry_state SET consent_start = '2026-10-02T00:00:00Z', reported_through = NULL`,
+	); err != nil {
 		t.Fatal(err)
 	}
 	_, reenabled, err := BuildDaily(s, cutoff.Add(25*time.Hour), Metadata{})
@@ -142,11 +145,26 @@ func TestBuildDailyConsentCursorAndRetentionBoundaries(t *testing.T) {
 		wantCount             int
 		wantID                string
 	}{
-		{"contract UUID", "2026-09-25T12:00:00Z", "", time.Date(2026, 9, 27, 9, 0, 0, 0, time.UTC), true, "2026-09-26", 1, "b5fc6b96-2d2d-5d0a-aafa-9942bbdca2e3"},
-		{"midday reenable", "2026-10-02T12:00:00Z", "", time.Date(2026, 10, 4, 9, 0, 0, 0, time.UTC), true, "2026-10-03", 1, ""},
-		{"midnight consent", "2026-10-02T00:00:00Z", "", time.Date(2026, 10, 4, 9, 0, 0, 0, time.UTC), true, "2026-10-02", 2, ""},
-		{"acknowledged cutoff", "2026-09-01T00:00:00Z", "2026-10-03T00:00:00Z", time.Date(2026, 10, 4, 9, 0, 0, 0, time.UTC), true, "2026-10-03", 1, ""},
-		{"ninety day expiry", "2026-01-01T00:00:00Z", "", time.Date(2026, 10, 4, 9, 0, 0, 0, time.UTC), true, "2026-07-06", 90, ""},
+		{"contract UUID", "2026-09-25T12:00:00Z", "",
+			time.Date(2026, 9, 27, 9, 0, 0, 0, time.UTC),
+			true, "2026-09-26", 1, "b5fc6b96-2d2d-5d0a-aafa-9942bbdca2e3",
+		},
+		{"midday reenable", "2026-10-02T12:00:00Z", "",
+			time.Date(2026, 10, 4, 9, 0, 0, 0, time.UTC),
+			true, "2026-10-03", 1, "",
+		},
+		{"midnight consent", "2026-10-02T00:00:00Z", "",
+			time.Date(2026, 10, 4, 9, 0, 0, 0, time.UTC),
+			true, "2026-10-02", 2, "",
+		},
+		{"acknowledged cutoff", "2026-09-01T00:00:00Z", "2026-10-03T00:00:00Z",
+			time.Date(2026, 10, 4, 9, 0, 0, 0, time.UTC),
+			true, "2026-10-03", 1, "",
+		},
+		{"ninety day expiry", "2026-01-01T00:00:00Z", "",
+			time.Date(2026, 10, 4, 9, 0, 0, 0, time.UTC),
+			true, "2026-07-06", 90, "",
+		},
 		{"disabled", "2026-10-02T00:00:00Z", "", time.Date(2026, 10, 4, 9, 0, 0, 0, time.UTC), false, "", 0, ""},
 	}
 	for _, tt := range tests {
