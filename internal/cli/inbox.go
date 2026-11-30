@@ -87,6 +87,20 @@ func empty(gs []group) bool {
 // default branch of its project. dg ticket show names the branch.
 const conflictNote = "conflict"
 
+// landedNote marks a ready ticket whose commit is already in the default
+// branch of its project, so it only waits for an accept.
+const landedNote = "merged"
+
+// landedAnswers holds the landed answer of each ready ticket, keyed by ticket,
+// with the same gaps as mergeAnswers.
+type landedAnswers map[int64]*bool
+
+// landedAnswersFor reads the landed answer of each ready ticket.
+func landedAnswersFor(s *store.Store) (landedAnswers, error) {
+	answers, err := run.LandedAnswers(s)
+	return landedAnswers(answers), err
+}
+
 // mergeAnswers holds the merge answer of each ready ticket, keyed by ticket.
 // A ticket without an entry has no answer: it is not ready, it holds no
 // commit, or Git failed to answer for it.
@@ -112,15 +126,19 @@ func mergeAnswersFor(s *store.Store) (mergeAnswers, error) {
 }
 
 // rowNote shows elapsed time for running tickets, blockers for queued
-// tickets, and a conflict with the default branch for ready ones. Other rows
+// tickets, and for ready ones that the commit landed or conflicts with the
+// default branch. Other rows
 // have no note; ready tickets must not keep counting their completed runs.
-func rowNote(t store.OpenTicket, now time.Time, merges mergeAnswers) string {
+func rowNote(t store.OpenTicket, now time.Time, merges mergeAnswers, landed landedAnswers) string {
 	switch t.Status {
 	case store.Running:
 		return elapsed(t.Started, now)
 	case store.Queued:
 		return dependsOnText(t.DependsOn)
 	case store.Ready:
+		if l := landed[t.ID]; l != nil && *l {
+			return landedNote
+		}
 		return merges.note(t.ID)
 	}
 	return ""
@@ -137,9 +155,11 @@ func dependsOnText(ids []int64) string {
 
 // writeInbox renders using the supplied time for repeatable elapsed values.
 // done supplies the acceptance window shown in the heading, and merges the
-// answer that marks a ready ticket in conflict.
+// answer that marks a ready ticket in conflict, and landed the answer that
+// marks one that has merged.
 func writeInbox(
 	out io.Writer, box inbox.Inbox, mode colourMode, now time.Time, done time.Duration, merges mergeAnswers,
+	landed landedAnswers,
 ) {
 	gs := groups(box, done)
 	fmt.Fprintln(out, statusLine(out, box, mode))
@@ -157,7 +177,7 @@ func writeInbox(
 			continue
 		}
 		for _, t := range g.tickets {
-			fmt.Fprintln(out, ticketRow(t, idWidth, projectWidth, rowWidth, rowNote(t, now, merges)))
+			fmt.Fprintln(out, ticketRow(t, idWidth, projectWidth, rowWidth, rowNote(t, now, merges, landed)))
 		}
 	}
 }
@@ -177,7 +197,11 @@ func showInbox(dataDir string, cfg *config.Config) (inboxJSON, error) {
 		if err != nil {
 			return err
 		}
-		value = inboxValue(box, now, done, merges)
+		landed, err := landedAnswersFor(s)
+		if err != nil {
+			return err
+		}
+		value = inboxValue(box, now, done, merges, landed)
 		return nil
 	})
 	return value, err

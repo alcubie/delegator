@@ -114,7 +114,9 @@ func answerMerges(s *store.Store) ([]mergeAnswer, error) {
 				continue
 			}
 			if t.CheckedBase == base && t.MergesCleanly != nil {
-				answers = append(answers, mergeAnswer{id: t.ID, clean: t.MergesCleanly, base: base, conflictRunBase: t.ConflictRunBase})
+				answers = append(answers, mergeAnswer{
+					id: t.ID, clean: t.MergesCleanly, base: base, conflictRunBase: t.ConflictRunBase,
+				})
 				continue
 			}
 			clean, err := project.MergesCleanly(p.Project.Path, t.Commit, base)

@@ -66,7 +66,8 @@ func TestTelemetryConsentTransitionsPreserveIdentityAndCooldown(t *testing.T) {
 		t.Fatal(err)
 	}
 	initial := telemetryState(t, s)
-	if initial.Consent == nil || !*initial.Consent || *initial.FirstConsentDate != "2026-09-26" || *initial.ConsentStart != "2026-09-26T00:00:00.000000123Z" {
+	if initial.Consent == nil || !*initial.Consent || *initial.FirstConsentDate != "2026-09-26" ||
+		*initial.ConsentStart != "2026-09-26T00:00:00.000000123Z" {
 		t.Fatalf("first consent = %+v", initial)
 	}
 	if _, err := s.db.Exec(`UPDATE telemetry_state SET installation_acknowledged = 1,
@@ -96,10 +97,12 @@ reported_through = '2026-09-28T00:00:00Z', last_attempt = '2026-09-28T12:00:00Z'
 		t.Fatal(err)
 	}
 	after := telemetryState(t, s)
-	if after.Consent == nil || !*after.Consent || *after.ConsentStart != reenabled.UTC().Format(time.RFC3339Nano) || after.ReportedThrough != nil {
+	if after.Consent == nil || !*after.Consent || *after.ConsentStart != reenabled.UTC().Format(time.RFC3339Nano) ||
+		after.ReportedThrough != nil {
 		t.Fatalf("new period not started: %+v", after)
 	}
-	if after.InstanceID != before.InstanceID || *after.FirstConsentDate != *before.FirstConsentDate || !after.InstallationAcknowledged || *after.LastAttempt != *before.LastAttempt {
+	if after.InstanceID != before.InstanceID || *after.FirstConsentDate != *before.FirstConsentDate ||
+		!after.InstallationAcknowledged || *after.LastAttempt != *before.LastAttempt {
 		t.Fatalf("re-enable lost stable bookkeeping: %+v", after)
 	}
 }

@@ -49,7 +49,13 @@ func startPolicy(t *testing.T, cwd string, policy Policy, options, turn string) 
 
 // startConfigured is startPolicy with the workspace roots and process
 // environment the client gives the session.
-func startConfigured(t *testing.T, cwd string, policy Policy, options, turn string, sessionOptions SessionOptions) (*Session, string, *syncBuffer) {
+func startConfigured(
+	t *testing.T,
+	cwd string,
+	policy Policy,
+	options, turn string,
+	sessionOptions SessionOptions,
+) (*Session, string, *syncBuffer) {
 	t.Helper()
 	name, argv, record := stubLaunch(t, options, turn, stubLoads)
 	var stderr syncBuffer

@@ -42,11 +42,14 @@ type Definition struct {
 var Definitions = []Definition{
 	{"runs", "the number of tickets that can be Running, Ready or Failed at a time."},
 	{"timeout_minutes", "the time in minutes that a run can take before delegator stops it."},
-	{"done_hours", "the time in hours that a ticket stays in DONE at the top of the inbox after dg accept closes it. A value of 0 leaves DONE empty."},
-	{"max_runs_per_project", "the number of tickets of one project that can be Running, Ready or Failed at a time. A value of 0 is ignored and runs is used as the limit."},
+	{"done_hours", "the time in hours that a ticket stays in DONE at the top of the inbox after dg accept closes it. " +
+		"A value of 0 leaves DONE empty."},
+	{"max_runs_per_project", "the number of tickets of one project that can be Running, Ready or Failed at a time. " +
+		"A value of 0 is ignored and runs is used as the limit."},
 	{"default_agent", "the registered agent used for new runs."},
 	{"default_model", "the ACP model ID used for runs. null uses the agent's default model."},
-	{"resolve_conflicts", "start a run that merges the default branch into a ready ticket the branch broke. Each such run spends tokens, so set false to do that merge yourself instead."},
+	{"resolve_conflicts", "start a run that merges the default branch into a ready ticket the branch broke. " +
+		"Each such run spends tokens, so set false to do that merge yourself instead."},
 	{"telemetry", "share usage statistics; null means disabled because unanswered. Set true or false to choose."},
 }
 

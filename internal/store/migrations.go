@@ -15,7 +15,24 @@ var ErrNewerDatabase = errors.New("the database comes from a later version of de
 // migrations holds one step for each version of the database, starting at 1.
 // The pre-release migrations were squashed into initialSchema. Future changes
 // must append a step rather than change one that has already shipped.
-var migrations = []string{initialSchema, telemetryConsentSchema, defaultModelSchema, runModelSchema, telemetryDeliverySchema, projectCacheResumeSchema, workspaceWriteResumeSchema, projectNameArchivedSchema, runErrorSchema, checkedBaseSchema, resolveConflictsSchema, checkedMergesCleanlySchema, conflictRunBaseSchema, baseCommitSchema, instanceKeySchema, landedSchema}
+var migrations = []string{
+	initialSchema,
+	telemetryConsentSchema,
+	defaultModelSchema,
+	runModelSchema,
+	telemetryDeliverySchema,
+	projectCacheResumeSchema,
+	workspaceWriteResumeSchema,
+	projectNameArchivedSchema,
+	runErrorSchema,
+	checkedBaseSchema,
+	resolveConflictsSchema,
+	checkedMergesCleanlySchema,
+	conflictRunBaseSchema,
+	baseCommitSchema,
+	instanceKeySchema,
+	landedSchema,
+}
 
 // landed_commit is the ticket tip that was found landed. The not_landed pair
 // is the ticket tip and the commit of the default branch of the last check

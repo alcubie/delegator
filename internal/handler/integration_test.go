@@ -168,7 +168,12 @@ func driveASession(t *testing.T, name, repo string) (string, []Event) {
 // terminal command assertion while giving both the same real session. The
 // repository belongs to the parent test, so it remains on disk for the second
 // subtest after the ACP process has stopped.
-func verifyAgent(t *testing.T, name string, inspect func(*testing.T, []Event), resume func(*testing.T, string, string)) {
+func verifyAgent(
+	t *testing.T,
+	name string,
+	inspect func(*testing.T, []Event),
+	resume func(*testing.T, string, string),
+) {
 	t.Helper()
 	repo := integrationRepo(t)
 	var id string
@@ -375,9 +380,11 @@ func resumeAndRecallInPTY(t *testing.T, name, repo, id, confirm string, promptAr
 			_ = terminal.Close()
 			waitErr := cmd.Wait()
 			if ctx.Err() != nil {
-				t.Fatalf("%v did not recall %q before its timeout; terminal output:\n%s", cmd.Args, integrationKept, withoutTerminalControl(out.Bytes()))
+				t.Fatalf("%v did not recall %q before its timeout; terminal output:\n%s",
+					cmd.Args, integrationKept, withoutTerminalControl(out.Bytes()))
 			}
-			t.Fatalf("%v ended before recalling %q (read: %v; wait: %v); terminal output:\n%s", cmd.Args, integrationKept, readErr, waitErr, withoutTerminalControl(out.Bytes()))
+			t.Fatalf("%v ended before recalling %q (read: %v; wait: %v); terminal output:\n%s",
+				cmd.Args, integrationKept, readErr, waitErr, withoutTerminalControl(out.Bytes()))
 		}
 	}
 }
@@ -422,7 +429,8 @@ func TestIntegrationCodexTakesASessionFromStartToTheTerminal(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(isolated, "auth.json"), auth, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(isolated, "config.toml"), []byte("sandbox_mode = \"read-only\"\napproval_policy = \"on-request\"\n"), 0o600); err != nil {
+	config := []byte("sandbox_mode = \"read-only\"\napproval_policy = \"on-request\"\n")
+	if err := os.WriteFile(filepath.Join(isolated, "config.toml"), config, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("CODEX_HOME", isolated)
