@@ -130,3 +130,84 @@ func answerMerges(s *store.Store) ([]mergeAnswer, error) {
 	}
 	return answers, nil
 }
+
+// LandedAnswers returns whether the ticket tip of each ready ticket landed on
+// the default branch of its project: true or false, or nil where Git failed.
+// The ticket tip is the answer of project.TicketTip, never the recorded commit
+// alone.
+//
+// A ticket whose tip is its stored landed commit answers true without a check,
+// whatever the default branch did since. A ticket found not landed is checked
+// again only when its tip or the default branch moved. A Git failure answers
+// nil for the tickets it affects and stores nothing for them.
+func LandedAnswers(s *store.Store) (map[int64]*bool, error) {
+	ready, err := s.ReadyMerges()
+	if err != nil {
+		return nil, err
+	}
+	return answerLanded(s, ready)
+}
+
+// LandedAnswer is LandedAnswers for one ticket. It answers nil for a ticket
+// that is not ready or holds no commit.
+func LandedAnswer(s *store.Store, id int64) (*bool, error) {
+	ready, err := s.ReadyMerges()
+	if err != nil {
+		return nil, err
+	}
+	var own []store.ReadyProject
+	for _, p := range ready {
+		for _, t := range p.Tickets {
+			if t.ID == id {
+				p.Tickets = []store.ReadyMerge{t}
+				own = append(own, p)
+			}
+		}
+	}
+	answers, err := answerLanded(s, own)
+	if err != nil {
+		return nil, err
+	}
+	return answers[id], nil
+}
+
+func answerLanded(s *store.Store, ready []store.ReadyProject) (map[int64]*bool, error) {
+	answers := map[int64]*bool{}
+	for _, p := range ready {
+		base, baseErr := project.ResolveCommit(p.Project.Path, p.Project.DefaultBranch)
+		for _, t := range p.Tickets {
+			answers[t.ID] = nil
+			if baseErr != nil {
+				continue
+			}
+			tip, err := project.TicketTip(p.Project.Path, t.Branch, t.Commit)
+			if err != nil {
+				continue
+			}
+			yes, no := true, false
+			switch {
+			case t.LandedCommit == tip:
+				answers[t.ID] = &yes
+				continue
+			case t.NotLandedTip == tip && t.NotLandedBase == base:
+				answers[t.ID] = &no
+				continue
+			}
+			landed, err := project.Landed(p.Project.Path, tip, base)
+			if err != nil {
+				continue
+			}
+			if landed {
+				err = s.SetLanded(t.ID, tip)
+				answers[t.ID] = &yes
+			} else {
+				err = s.SetNotLanded(t.ID, tip, base)
+				answers[t.ID] = &no
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	return answers, nil
+}
