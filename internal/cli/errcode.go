@@ -43,6 +43,10 @@ const (
 	codeBranchNotMerged
 	codeWorktreeDirty
 	codeNoGitIdentity
+	codeBranchMissing
+	codeNotOnDefaultBranch
+	codeMergeConflict
+	codeMergeTimedOut
 )
 
 const (
@@ -95,6 +99,10 @@ var errorCodes = map[error]int{
 	project.ErrWorktreeDirty:          codeWorktreeDirty,
 	project.ErrNotARepository:         codeNotARepository,
 	project.ErrNoGitIdentity:          codeNoGitIdentity,
+	project.ErrBranchMissing:          codeBranchMissing,
+	project.ErrNotOnDefaultBranch:     codeNotOnDefaultBranch,
+	project.ErrMergeConflict:          codeMergeConflict,
+	project.ErrMergeTimedOut:          codeMergeTimedOut,
 	store.ErrNewerDatabase:            codeNewerDatabase,
 	store.ErrSelfDependency:           codeSelfDependency,
 	store.ErrDependencyRing:           codeDependencyRing,
