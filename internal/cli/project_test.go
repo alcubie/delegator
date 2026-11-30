@@ -676,7 +676,8 @@ func TestRPCProjectAddRejectsAMissingPath(t *testing.T) {
 func TestRPCProjectAddRejectsARelativePath(t *testing.T) {
 	dataDir := t.TempDir()
 
-	out, err := rpcIn(t, dataDir, t.TempDir(), `{"jsonrpc":"2.0","method":"project.add","params":{"args":["relative/path"]},"id":1}`)
+	out, err := rpcIn(t, dataDir, t.TempDir(),
+		`{"jsonrpc":"2.0","method":"project.add","params":{"args":["relative/path"]},"id":1}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1373,7 +1374,8 @@ func TestProjectAddDryRunGoesWithInit(t *testing.T) {
 func TestProjectAddDryRunOverRPC(t *testing.T) {
 	globalGitConfig(t, "[user]\n\tname = Grace\n\temail = grace@example.com\n")
 	dir := t.TempDir()
-	request := fmt.Sprintf(`{"jsonrpc":"2.0","method":"project.add","params":{"args":[%q],"init":true,"dry-run":true},"id":1}`, dir)
+	request := fmt.Sprintf(
+		`{"jsonrpc":"2.0","method":"project.add","params":{"args":[%q],"init":true,"dry-run":true},"id":1}`, dir)
 	out, err := rpcIn(t, t.TempDir(), t.TempDir(), request)
 	if err != nil {
 		t.Fatal(err)

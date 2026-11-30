@@ -150,7 +150,8 @@ func TestRunsValuePreservesUnavailableRecordedMetadataAsNull(t *testing.T) {
 		t.Fatalf("runs = %#v, want one", value.Runs)
 	}
 	run := value.Runs[0]
-	if run.Agent != nil || run.Model != nil || run.Started != nil || run.Ended != nil || run.ExitCode != nil || run.Error != nil {
+	if run.Agent != nil || run.Model != nil || run.Started != nil || run.Ended != nil ||
+		run.ExitCode != nil || run.Error != nil {
 		t.Errorf("run = %#v, want every unavailable value to be null", run)
 	}
 }
@@ -162,7 +163,10 @@ func TestTicketRunsRejectsUnknownAndInvalidIdentifiers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, args := range [][]string{{"ticket", "runs"}, {"ticket", "runs", "0"}, {"ticket", "runs", "-1"}, {"ticket", "runs", "nope"}, {"ticket", "runs", "1", "2"}} {
+	for _, args := range [][]string{
+		{"ticket", "runs"}, {"ticket", "runs", "0"}, {"ticket", "runs", "-1"}, {"ticket", "runs", "nope"},
+		{"ticket", "runs", "1", "2"},
+	} {
 		if _, err := runIn(t, dataDir, repo, args...); err == nil {
 			t.Errorf("dg %v gave no error", args)
 		}
@@ -215,11 +219,21 @@ func TestTicketRunsResultSchemaValidatesCompleteResults(t *testing.T) {
 		change func(map[string]any)
 	}{
 		{"nonpositive ticket identifier", func(result map[string]any) { result["ticket_id"] = float64(0) }},
-		{"nonpositive run identifier", func(result map[string]any) { result["runs"].([]any)[0].(map[string]any)["id"] = float64(0) }},
-		{"wrong agent type", func(result map[string]any) { result["runs"].([]any)[0].(map[string]any)["agent"] = float64(1) }},
-		{"malformed start", func(result map[string]any) { result["runs"].([]any)[0].(map[string]any)["started"] = "yesterday" }},
-		{"wrong exit code type", func(result map[string]any) { result["runs"].([]any)[0].(map[string]any)["exit_code"] = "zero" }},
-		{"wrong error type", func(result map[string]any) { result["runs"].([]any)[0].(map[string]any)["error"] = float64(1) }},
+		{"nonpositive run identifier", func(result map[string]any) {
+			result["runs"].([]any)[0].(map[string]any)["id"] = float64(0)
+		}},
+		{"wrong agent type", func(result map[string]any) {
+			result["runs"].([]any)[0].(map[string]any)["agent"] = float64(1)
+		}},
+		{"malformed start", func(result map[string]any) {
+			result["runs"].([]any)[0].(map[string]any)["started"] = "yesterday"
+		}},
+		{"wrong exit code type", func(result map[string]any) {
+			result["runs"].([]any)[0].(map[string]any)["exit_code"] = "zero"
+		}},
+		{"wrong error type", func(result map[string]any) {
+			result["runs"].([]any)[0].(map[string]any)["error"] = float64(1)
+		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var result map[string]any

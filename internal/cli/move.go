@@ -33,8 +33,10 @@ func moveCommand(dataDir *string, cfg *config.Config, commandPath string) *cobra
 	return rpcOperationCommand("move", &cobra.Command{
 		Use:   "move <id>... <where>",
 		Short: "Reorder tickets in their queue or ready list.",
-		Long: "Move one or more tickets within QUEUED or READY. Every ticket must be in the same list, and they land together as one block in the order that the list already holds them. The destination may be " +
-			strings.Join(directionNames(), ", ") + ", or the ID of another ticket in the same list, which places the tickets immediately before it. Up and down take one ticket.",
+		Long: "Move one or more tickets within QUEUED or READY. Every ticket must be in the same list, and they land " +
+			"together as one block in the order that the list already holds them. The destination may be " +
+			strings.Join(directionNames(), ", ") + ", or the ID of another ticket in the same list, " +
+			"which places the tickets immediately before it. Up and down take one ticket.",
 		Example: fmt.Sprintf(`  %s 42 top
   %s 42 down
   %s 42 57

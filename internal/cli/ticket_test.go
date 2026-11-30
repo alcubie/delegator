@@ -111,7 +111,8 @@ func TestRunTicketWithAProjectUsesThatRepository(t *testing.T) {
 	here := testfix.Repo(t, repoBranch)
 	elsewhere := testfix.Repo(t, "release")
 
-	out, err := runIn(t, dataDir, here, "ticket", "create", "--project", elsewhere, "Remove staging infrastructure", "--no-body")
+	out, err := runIn(t, dataDir, here, "ticket", "create", "--project", elsewhere,
+		"Remove staging infrastructure", "--no-body")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +138,8 @@ func TestRunTicketWithARelativeProject(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := runIn(t, dataDir, here, "ticket", "create", "--project", relative, "Remove staging infrastructure", "--no-body"); err != nil {
+	if _, err := runIn(t, dataDir, here, "ticket", "create", "--project", relative,
+		"Remove staging infrastructure", "--no-body"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -178,7 +180,8 @@ func TestRunTicketWithALinkedWorktreeProjectUsesThePrimaryCheckout(t *testing.T)
 	dataDir := t.TempDir()
 	primary, linked := linkedWorktree(t)
 
-	out, err := runIn(t, dataDir, primary, "ticket", "create", "--project", linked, "Remove staging infrastructure", "--no-body")
+	out, err := runIn(t, dataDir, primary, "ticket", "create", "--project", linked,
+		"Remove staging infrastructure", "--no-body")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +197,8 @@ func TestRunTicketWithThePrimaryProjectFromALinkedWorktree(t *testing.T) {
 	dataDir := t.TempDir()
 	primary, linked := linkedWorktree(t)
 
-	out, err := runIn(t, dataDir, linked, "ticket", "create", "--project", primary, "Remove staging infrastructure", "--no-body")
+	out, err := runIn(t, dataDir, linked, "ticket", "create", "--project", primary,
+		"Remove staging infrastructure", "--no-body")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +215,8 @@ func TestRunTicketWithAProjectThatIsNotThere(t *testing.T) {
 	dataDir := t.TempDir()
 	missing := filepath.Join(t.TempDir(), "nowhere")
 
-	out, err := runIn(t, dataDir, testfix.Repo(t, repoBranch), "ticket", "create", "--project", missing, "Remove staging infrastructure", "--no-body")
+	out, err := runIn(t, dataDir, testfix.Repo(t, repoBranch), "ticket", "create", "--project", missing,
+		"Remove staging infrastructure", "--no-body")
 	if !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("err = %v, want a path that is not there", err)
 	}
@@ -233,7 +238,8 @@ func TestRunTicketWithAProjectThatIsAFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := runIn(t, dataDir, testfix.Repo(t, repoBranch), "ticket", "create", "--project", file, "Remove staging infrastructure", "--no-body")
+	_, err := runIn(t, dataDir, testfix.Repo(t, repoBranch), "ticket", "create", "--project", file,
+		"Remove staging infrastructure", "--no-body")
 	if err == nil {
 		t.Fatal("the command gave no error")
 	}
@@ -558,7 +564,8 @@ func TestRunTicketAfterATicketWithTheEditor(t *testing.T) {
 func TestRunTicketAfterSomethingThatIsNotANumber(t *testing.T) {
 	dataDir := t.TempDir()
 
-	_, err := runIn(t, dataDir, testfix.Repo(t, repoBranch), "ticket", "create", "--after", "twelve", "Remove the last of it", "--no-body")
+	_, err := runIn(t, dataDir, testfix.Repo(t, repoBranch), "ticket", "create", "--after", "twelve",
+		"Remove the last of it", "--no-body")
 	if err == nil {
 		t.Fatal("the command gave no error")
 	}
@@ -636,7 +643,8 @@ func TestRunTicketWithABodyFileReadsTheProseFromTheFile(t *testing.T) {
 		t.Errorf("the projects are %v and %v, want the same", one.Project, two.Project)
 	}
 	if got := proseOfTicket(t, dataDir, argumentID); got != proseOfTicket(t, dataDir, fileID) {
-		t.Errorf("the prose of the body argument is %q and the prose of the file is %q", got, proseOfTicket(t, dataDir, fileID))
+		t.Errorf("the prose of the body argument is %q and the prose of the file is %q",
+			got, proseOfTicket(t, dataDir, fileID))
 	}
 }
 
