@@ -6,7 +6,7 @@ Close a ready ticket.
 
 ### Synopsis
 
-Accept a ready ticket after its branch has been merged, mark it done, attempt to remove its worktree, and start queued work if capacity is available. With no ID, accept the first ready ticket for the selected project.
+Accept a ready ticket after its work has landed in the default branch, mark it done, attempt to remove its worktree, and start queued work if capacity is available. With no ID, accept the first ready ticket for the selected project.
 
 ```
 dg ticket accept [id] [flags]
@@ -23,7 +23,7 @@ dg ticket accept [id] [flags]
 ### Options
 
 ```
-      --force            skip the merge and clean-worktree checks; removing a dirty worktree loses its uncommitted changes
+      --force            skip the landed and clean-worktree checks; removing a dirty worktree loses its uncommitted changes
   -h, --help             help for accept
       --project string   select the project whose first ready ticket to accept when ID is omitted (default: current working directory)
 ```

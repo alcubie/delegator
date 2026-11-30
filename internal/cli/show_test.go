@@ -36,8 +36,19 @@ func queuedIn(t *testing.T, s *store.Store, repo, title string) int64 {
 }
 
 // finishIn moves a queued ticket through a run to Ready and returns its
-// branch.
+// branch. The ticket reports no commit.
 func finishIn(t *testing.T, s *store.Store, id int64) string {
+	t.Helper()
+	return finishWith(t, s, id, false)
+}
+
+// finishAtTipIn is finishIn for a ticket that reports the tip of its branch.
+func finishAtTipIn(t *testing.T, s *store.Store, id int64) string {
+	t.Helper()
+	return finishWith(t, s, id, true)
+}
+
+func finishWith(t *testing.T, s *store.Store, id int64, reportTip bool) string {
 	t.Helper()
 	branch := fmt.Sprintf("delegator/%d-a-title", id)
 	ticket, err := s.Ticket(id)
@@ -48,7 +59,11 @@ func finishIn(t *testing.T, s *store.Store, id int64) string {
 	if _, err := s.Claim(id, branch, testAgentID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.FinishTicket(id, "", "", ""); err != nil {
+	commit := ""
+	if reportTip {
+		commit = testfix.GitOut(t, ticket.Project.Path, "rev-parse", branch)
+	}
+	if err := s.FinishTicket(id, commit, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	return branch
@@ -1044,8 +1059,8 @@ func twoProjects(t *testing.T) (dataDir, mine, other string, mineID, otherID int
 
 	otherID = queuedIn(t, s, other, "the ticket of the other project")
 	mineID = queuedIn(t, s, mine, "the ticket of this project")
-	finishIn(t, s, otherID)
-	finishIn(t, s, mineID)
+	finishAtTipIn(t, s, otherID)
+	finishAtTipIn(t, s, mineID)
 	return dataDir, mine, other, mineID, otherID
 }
 
@@ -1364,16 +1379,6 @@ func TestRunShowJSONGivesNoAcceptReasonForAValidationAcceptMakesItself(t *testin
 			if err := os.WriteFile(path, []byte("untracked\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			return id, repo
-		}},
-		{"the branch is gone", func(t *testing.T, dataDir string) (int64, string) {
-			s, id, repo := readyTicket(t, dataDir)
-			ticket, err := s.Ticket(id)
-			if err != nil {
-				t.Fatal(err)
-			}
-			testfix.GitIn(t, repo, "worktree", "remove", run.WorktreePath(dataDir, id))
-			testfix.GitIn(t, repo, "branch", "-D", ticket.Branch)
 			return id, repo
 		}},
 	} {
