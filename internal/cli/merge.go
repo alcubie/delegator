@@ -49,6 +49,13 @@ func mergeCommand(dataDir *string, cfg *config.Config, commandPath string) *cobr
 }
 
 func mergeTicket(s *store.Store, ticket store.Ticket) error {
+	if err := mergeStateRefusal(s, ticket); err != nil {
+		return err
+	}
+	return withMergeAdvice(project.Merge(ticket.Project.Path, ticket.Branch, ticket.Project.DefaultBranch), ticket)
+}
+
+func mergeStateRefusal(s *store.Store, ticket store.Ticket) error {
 	branch, into := ticket.Branch, ticket.Project.DefaultBranch
 	if ticket.Status != store.Ready {
 		return fmt.Errorf("%w: it is %s; only a ready ticket merges", errNotReady, ticket.Status)
@@ -63,7 +70,7 @@ func mergeTicket(s *store.Store, ticket store.Ticket) error {
 	if landed != nil && *landed {
 		return fmt.Errorf("%w: %s is in %s; run dg ticket accept %d", errAlreadyLanded, branch, into, ticket.ID)
 	}
-	return withMergeAdvice(project.Merge(ticket.Project.Path, branch, into), ticket)
+	return nil
 }
 
 // withMergeAdvice adds to a refusal of the merge what the person does in a

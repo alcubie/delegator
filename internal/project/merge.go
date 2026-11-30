@@ -33,11 +33,7 @@ var mergeTimeout = 60 * time.Second
 // the branch conflicts. When git merge fails, Merge aborts it and returns what
 // Git wrote.
 func Merge(root, branch, into string) error {
-	if _, err := gitOutput(root, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch+"^{commit}"); err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
-			return fmt.Errorf("%w: %s", ErrBranchMissing, branch)
-		}
+	if err := requireBranch(root, branch); err != nil {
 		return err
 	}
 	current, err := gitOutput(root, "symbolic-ref", "--quiet", "--short", "HEAD")
@@ -58,6 +54,39 @@ func Merge(root, branch, into string) error {
 	if status != "" {
 		return fmt.Errorf("%w: tracked files have changes", ErrWorktreeDirty)
 	}
+	if err := requireMergesCleanly(root, branch, into); err != nil {
+		return err
+	}
+	before, err := gitOutput(root, "rev-parse", "HEAD")
+	if err != nil {
+		return err
+	}
+	return runMerge(root, branch, before)
+}
+
+// CheckMergeable returns the refusal of Merge that depends on the branch alone:
+// ErrBranchMissing when the local branch is gone, and ErrMergeConflict when its
+// tip doesn't merge cleanly into the default branch. The state of the checkout
+// in root plays no part.
+func CheckMergeable(root, branch, into string) error {
+	if err := requireBranch(root, branch); err != nil {
+		return err
+	}
+	return requireMergesCleanly(root, branch, into)
+}
+
+func requireBranch(root, branch string) error {
+	if _, err := gitOutput(root, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch+"^{commit}"); err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
+			return fmt.Errorf("%w: %s", ErrBranchMissing, branch)
+		}
+		return err
+	}
+	return nil
+}
+
+func requireMergesCleanly(root, branch, into string) error {
 	clean, err := MergesCleanly(root, "refs/heads/"+branch, into)
 	if err != nil {
 		return err
@@ -65,11 +94,7 @@ func Merge(root, branch, into string) error {
 	if !clean {
 		return fmt.Errorf("%w: %s into %s", ErrMergeConflict, branch, into)
 	}
-	before, err := gitOutput(root, "rev-parse", "HEAD")
-	if err != nil {
-		return err
-	}
-	return runMerge(root, branch, before)
+	return nil
 }
 
 func runMerge(root, branch, before string) error {
