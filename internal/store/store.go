@@ -1199,7 +1199,8 @@ func (s *Store) SaveAgent(a Agent) error {
 		return err
 	}
 	_, err = s.db.Exec(`INSERT INTO agents (name, argv, resume_argv, install_hint) VALUES (?, ?, ?, ?)
-ON CONFLICT(name) DO UPDATE SET argv=excluded.argv, resume_argv=excluded.resume_argv, install_hint=excluded.install_hint`, a.Name, argv, resume, a.InstallHint)
+ON CONFLICT(name) DO UPDATE SET argv=excluded.argv, resume_argv=excluded.resume_argv,
+  install_hint=excluded.install_hint`, a.Name, argv, resume, a.InstallHint)
 	return err
 }
 
@@ -1227,7 +1228,8 @@ func (s *Store) SetDefaultAgentAndClearModel(name string) error {
 func (s *Store) setDefaultAgent(name string, clearModel bool) error {
 	query := `UPDATE settings SET default_agent_id = agents.id FROM agents WHERE settings.id = 1 AND agents.name = ?`
 	if clearModel {
-		query = `UPDATE settings SET default_agent_id = agents.id, default_model = NULL FROM agents WHERE settings.id = 1 AND agents.name = ?`
+		query = `UPDATE settings SET default_agent_id = agents.id, default_model = NULL
+FROM agents WHERE settings.id = 1 AND agents.name = ?`
 	}
 	result, err := s.db.Exec(query, name)
 	if err != nil {

@@ -17,7 +17,8 @@ func (s *Store) RecordSession(runID int64, session, model string) error {
 	}
 	defer tx.Rollback()
 	var ticketID, agentID int64
-	if err := tx.QueryRow("SELECT ticket_id, agent_id FROM runs WHERE id = ?", runID).Scan(&ticketID, &agentID); err != nil {
+	if err := tx.QueryRow("SELECT ticket_id, agent_id FROM runs WHERE id = ?", runID).
+		Scan(&ticketID, &agentID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("%w: run %d", ErrNoRun, runID)
 		}
@@ -40,7 +41,10 @@ func (s *Store) RecordSession(runID int64, session, model string) error {
 }
 
 func registerModel(tx *sql.Tx, agentID int64, model string) (sql.Null[int64], error) {
-	if _, err := tx.Exec("INSERT INTO models (agent_id, name) VALUES (?, ?) ON CONFLICT (agent_id, name) DO NOTHING", agentID, model); err != nil {
+	if _, err := tx.Exec(
+		"INSERT INTO models (agent_id, name) VALUES (?, ?) ON CONFLICT (agent_id, name) DO NOTHING",
+		agentID, model,
+	); err != nil {
 		return sql.Null[int64]{}, err
 	}
 	var modelID sql.Null[int64]

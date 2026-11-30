@@ -102,10 +102,13 @@ LEFT JOIN agents ON agents.id = settings.default_agent_id WHERE state.id = 1`).S
 	  FROM transitions WHERE from_status IS NULL GROUP BY day
 	UNION ALL SELECT date(at), 'ready', '', '', COUNT(*) FROM first_ready GROUP BY date(at)
 	UNION ALL SELECT date(at), 'accepted', '', '', COUNT(*) FROM transitions WHERE to_status = 'done' GROUP BY date(at)
-	UNION ALL SELECT date(at), 'cancelled', '', '', COUNT(*) FROM transitions WHERE to_status = 'cancelled' GROUP BY date(at)
-	UNION ALL SELECT date(started_at), 'run_started', COALESCE(agents.name, ''), COALESCE(agents.argv, ''), COUNT(*)
+	UNION ALL SELECT date(at), 'cancelled', '', '', COUNT(*)
+	  FROM transitions WHERE to_status = 'cancelled' GROUP BY date(at)
+	UNION ALL SELECT date(started_at), 'run_started', COALESCE(agents.name, ''), COALESCE(agents.argv, ''),
+	  COUNT(*)
 	  FROM runs LEFT JOIN agents ON agents.id = runs.agent_id GROUP BY date(started_at), agents.name, agents.argv
-	UNION ALL SELECT date(ended_at), 'run_ended', '', '', COUNT(*) FROM runs WHERE ended_at IS NOT NULL GROUP BY date(ended_at)
+	UNION ALL SELECT date(ended_at), 'run_ended', '', '', COUNT(*)
+	  FROM runs WHERE ended_at IS NOT NULL GROUP BY date(ended_at)
 	UNION ALL SELECT date(ended_at), 'run_failed', '', '', COUNT(*) FROM runs
 	  WHERE ended_at IS NOT NULL AND (exit_code IS NULL OR exit_code != 0) GROUP BY date(ended_at)
 )
