@@ -58,7 +58,8 @@ func TestReadTarGZPreservesNamesModesAndTimes(t *testing.T) {
 	tarWriter := tar.NewWriter(gzipWriter)
 	stamp := time.Unix(1234567890, 0)
 	contents := []byte("binary")
-	if err := tarWriter.WriteHeader(&tar.Header{Name: "dg", Mode: 0755, Size: int64(len(contents)), ModTime: stamp}); err != nil {
+	header := &tar.Header{Name: "dg", Mode: 0755, Size: int64(len(contents)), ModTime: stamp}
+	if err := tarWriter.WriteHeader(header); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tarWriter.Write(contents); err != nil {

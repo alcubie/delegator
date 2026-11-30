@@ -93,7 +93,9 @@ func osMachineID(goos string, readers machineReaders) (string, string) {
 			}
 		}
 	case "windows":
-		data, err := readers.command("reg.exe", "query", `HKLM\SOFTWARE\Microsoft\Cryptography`, "/v", "MachineGuid", "/reg:64")
+		data, err := readers.command(
+			"reg.exe", "query", `HKLM\SOFTWARE\Microsoft\Cryptography`, "/v", "MachineGuid", "/reg:64",
+		)
 		if err == nil {
 			for _, line := range strings.Split(string(data), "\n") {
 				fields := strings.Fields(line)
