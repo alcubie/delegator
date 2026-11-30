@@ -82,11 +82,7 @@ func inboxResultSchema() map[string]any {
 			"accepted":       timestamp,
 			"started":        timestamp,
 			"merges_cleanly": mergesCleanlySchema(),
-			"landed": map[string]any{
-				"type": []string{"boolean", "null"},
-				"description": "Whether the commit of the ticket is already in the default branch " +
-					"of its project, or null for a ticket that holds no commit waiting to be merged.",
-			},
+			"landed":         landedSchema(),
 		},
 		"required":             []string{"id", "title", "status", "project", "depends_on", "all_depends_on", "blocks", "runs", "created", "accepted", "started", "merges_cleanly", "landed"},
 		"additionalProperties": true,

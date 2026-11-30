@@ -26,7 +26,7 @@ var jsonInboxFields = []string{
 }
 
 // inboxOnlyFields is every key of an inbox row that the show result lacks.
-var inboxOnlyFields = []string{"depends_on", "all_depends_on", "blocks", "runs", "started", "landed"}
+var inboxOnlyFields = []string{"depends_on", "all_depends_on", "blocks", "runs", "started"}
 
 // eachGroup creates one ticket per inbox group and returns the store,
 // repository, and IDs keyed by group name.
