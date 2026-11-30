@@ -349,8 +349,9 @@ func showResultSchema() map[string]any {
 				"description": "The full Git object identifier recorded for the finished run.",
 			},
 			"base": map[string]any{
-				"type":        []string{"string", "null"},
-				"description": "The full Git object identifier of the commit that the finished run branched from, or null for a ticket without a recorded base.",
+				"type": []string{"string", "null"},
+				"description": "The full Git object identifier of the commit that the finished run branched from, " +
+					"or null for a ticket without a recorded base.",
 			},
 			"created":  timestamp,
 			"accepted": timestamp,

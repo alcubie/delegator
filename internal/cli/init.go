@@ -186,7 +186,10 @@ func choiceNamed(choices []initAgentChoice, name string) (initAgentChoice, bool)
 	return initAgentChoice{}, false
 }
 
-func runInit(cmd *cobra.Command, s *store.Store, cfg *config.Config, options initOptions, selector agentSelector, install adapterInstaller) error {
+func runInit(
+	cmd *cobra.Command, s *store.Store, cfg *config.Config, options initOptions, selector agentSelector,
+	install adapterInstaller,
+) error {
 	out := cmd.OutOrStdout()
 	fmt.Fprintln(out, "Welcome to Alcubi Delegator.")
 	fmt.Fprintln(out)
@@ -272,7 +275,9 @@ func runInit(cmd *cobra.Command, s *store.Store, cfg *config.Config, options ini
 	return completeInit(cmd, s, cfg, true)
 }
 
-func prepareAdapter(cmd *cobra.Command, s *store.Store, choice *initAgentChoice, install adapterInstaller) (bool, error) {
+func prepareAdapter(
+	cmd *cobra.Command, s *store.Store, choice *initAgentChoice, install adapterInstaller,
+) (bool, error) {
 	out := cmd.OutOrStdout()
 	prompt := newInitPrompter(cmd.InOrStdin(), out)
 	installArgv := []string{"npm", "install", "-g", choice.Adapter.Package}
@@ -303,7 +308,8 @@ func prepareAdapter(cmd *cobra.Command, s *store.Store, choice *initAgentChoice,
 			return true, nil
 		}
 		fmt.Fprintf(out, "npm completed, but Delegator could not locate %s: %v\n", choice.Adapter.Executable, err)
-		fmt.Fprintln(out, "Check npm prefix -g for the global install directory. Add that directory (bin on Unix) to PATH and restart your terminal, or enter the full ACP command path below.")
+		fmt.Fprintln(out, "Check npm prefix -g for the global install directory. Add that directory (bin on Unix) "+
+			"to PATH and restart your terminal, or enter the full ACP command path below.")
 	}
 
 	command, read, err := prompt.line("ACP command or absolute path (leave blank to cancel): ")

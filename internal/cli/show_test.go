@@ -1902,7 +1902,8 @@ func TestRunShowJSONGivesTheTimeOfTheAcceptance(t *testing.T) {
 
 // A missing ticket returns an RPC error without a ticket result.
 func TestRunShowJSONWithATicketThatIsNotThere(t *testing.T) {
-	out, err := rpcIn(t, t.TempDir(), testfix.Repo(t, repoBranch), `{"jsonrpc":"2.0","method":"show","params":{"args":[9999]},"id":1}`)
+	out, err := rpcIn(t, t.TempDir(), testfix.Repo(t, repoBranch),
+		`{"jsonrpc":"2.0","method":"show","params":{"args":[9999]},"id":1}`)
 	if err != nil {
 		t.Fatal(err)
 	}

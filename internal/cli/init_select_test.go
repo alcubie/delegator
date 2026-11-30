@@ -37,7 +37,8 @@ func TestAgentSelectorUsesNumbersAndDefaultsToTheCurrentChoice(t *testing.T) {
 
 func TestAgentSelectorCanCancel(t *testing.T) {
 	for _, input := range []string{"q\n", "Q\n", ""} {
-		if _, chose, err := readAgentSelection(strings.NewReader(input), &bytes.Buffer{}, []string{"one"}, 0); err != nil || chose {
+		_, chose, err := readAgentSelection(strings.NewReader(input), &bytes.Buffer{}, []string{"one"}, 0)
+		if err != nil || chose {
 			t.Errorf("input %q gave chose=%t, err=%v; want a clean cancellation", input, chose, err)
 		}
 	}

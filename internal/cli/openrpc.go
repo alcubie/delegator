@@ -93,26 +93,34 @@ func rpcOpenRPCMethod(name string, command *cobra.Command) openRPCMethod {
 		},
 	}
 	if operation == "config.get" {
-		method.Result.Description = "The requested setting value. Its JSON type depends on the setting and is string, boolean, or null."
+		method.Result.Description = "The requested setting value. " +
+			"Its JSON type depends on the setting and is string, boolean, or null."
 	}
 	if operation == "project.add" {
-		method.Result.Description = "The project, or with the `dry-run` flag an array of the Git commands that `init` would run, in order, each as one string."
+		method.Result.Description = "The project, or with the `dry-run` flag an array of the Git commands " +
+			"that `init` would run, in order, each as one string."
 	}
 	if operation == "agents" {
-		method.Result.Description = "Every registered agent, in the order of the terminal list, including those without their executable on PATH. The `all` flag selects what the terminal list shows and leaves this result alone."
+		method.Result.Description = "Every registered agent, in the order of the terminal list, " +
+			"including those without their executable on PATH. " +
+			"The `all` flag selects what the terminal list shows and leaves this result alone."
 	}
 	internalResults := map[string]string{
-		"run":            "This internal supervisor can take a long time while it waits for an agent to finish; its successful JSON-RPC result is null.",
-		"telemetry-send": "This internal telemetry sender attempts a consent-gated report; its successful JSON-RPC result is null.",
+		"run": "This internal supervisor can take a long time while it waits for an agent to finish; " +
+			"its successful JSON-RPC result is null.",
+		"telemetry-send": "This internal telemetry sender attempts a consent-gated report; " +
+			"its successful JSON-RPC result is null.",
 	}
 	if description, ok := internalResults[operation]; ok {
 		method.Result.Description = description
 	}
 	if operation == "map" {
-		method.Result.Description = "The connected dependency graph that contains the ticket. The `mermaid` flag selects what the terminal writes and leaves this result alone."
+		method.Result.Description = "The connected dependency graph that contains the ticket. " +
+			"The `mermaid` flag selects what the terminal writes and leaves this result alone."
 	}
 	terminalOnlyResults := map[string]string{
-		"search": "Search matches are currently written only as terminal text; their structured JSON-RPC result is not yet exposed and is null.",
+		"search": "Search matches are currently written only as terminal text; " +
+			"their structured JSON-RPC result is not yet exposed and is null.",
 	}
 	if description, ok := terminalOnlyResults[operation]; ok {
 		method.Result.Description = description
@@ -186,7 +194,8 @@ func rpcResultSchema(operation string) map[string]any {
 		return ticketIDResultSchema()
 	case "agents":
 		return agentsResultSchema()
-	case "agents.add", "cancel", "depend", "edit", "finish", "move", "pause", "restart", "run", "search", "start", "telemetry-send":
+	case "agents.add", "cancel", "depend", "edit", "finish", "move", "pause", "restart", "run", "search", "start",
+		"telemetry-send":
 		return nullResultSchema()
 	case "agents.models":
 		return agentModelsResultSchema()

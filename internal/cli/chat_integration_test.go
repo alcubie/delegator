@@ -46,7 +46,8 @@ func TestIntegrationCodexChatResumesWithProjectCache(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(isolated, "auth.json"), auth, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(isolated, "config.toml"), []byte("sandbox_mode = \"read-only\"\napproval_policy = \"on-request\"\n"), 0o600); err != nil {
+	codexConfig := []byte("sandbox_mode = \"read-only\"\napproval_policy = \"on-request\"\n")
+	if err := os.WriteFile(filepath.Join(isolated, "config.toml"), codexConfig, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("CODEX_HOME", isolated)
@@ -75,7 +76,9 @@ func TestIntegrationCodexChatResumesWithProjectCache(t *testing.T) {
 	}
 	defer session.Close()
 	const word = "saffron-orbit-719"
-	for _, err := range session.Prompt(ctx, "Remember the secret word "+word+" for later. Do not write it to any file. Reply OK.") {
+	for _, err := range session.Prompt(
+		ctx, "Remember the secret word "+word+" for later. Do not write it to any file. Reply OK.",
+	) {
 		if err != nil {
 			t.Fatalf("seed conversation: %v", err)
 		}
@@ -88,7 +91,8 @@ func TestIntegrationCodexChatResumesWithProjectCache(t *testing.T) {
 	// Append terminal isolation flags and a prompt, preserving the production
 	// resume arguments and letting dg expand both session and cache paths.
 	agent.Resume = append(agent.Resume, "--no-alt-screen", "--no-daemon",
-		"Write the secret word I asked you to remember into $DELEGATOR_PROJECT_CACHE_DIR/recall.txt. Use a shell command, with no trailing newline. Do not ask any questions.")
+		"Write the secret word I asked you to remember into $DELEGATOR_PROJECT_CACHE_DIR/recall.txt. "+
+			"Use a shell command, with no trailing newline. Do not ask any questions.")
 	if err := s.SaveAgent(agent); err != nil {
 		t.Fatal(err)
 	}

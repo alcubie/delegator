@@ -23,8 +23,8 @@ func diffCommand(dataDir *string, workDir string, cfg *config.Config) *cobra.Com
 		Short: "Open the change of a ticket in your diff tool.",
 		Long: "Open the change of a ticket, and wait for the tool. For a ready ticket, the change runs from the " +
 			"default branch of its project to the work of its branch. For a done ticket, it runs from the base " +
-			"commit to the commit that Delegator recorded when the ticket finished. Git starts the tool that diff.tool names, and Delegator " +
-			"holds no setting of its own for it. The exit status is the exit status of Git.\n\n" +
+			"commit to the commit that Delegator recorded when the ticket finished. Git starts the tool that diff.tool " +
+			"names, and Delegator holds no setting of its own for it. The exit status is the exit status of Git.\n\n" +
 			"With no ID, open the change of the first ready ticket for the selected project.",
 		Example: `  dg ticket diff 42
   dg ticket diff
@@ -106,7 +106,9 @@ func diffable(s *store.Store, dataDir string, id int64) (comparison, error) {
 func doneComparison(ticket store.Ticket) (comparison, error) {
 	id, root := ticket.ID, ticket.Project.Path
 	if ticket.Base == "" {
-		return comparison{}, refuse("ticket %d has no recorded base commit, because it was finished before Delegator recorded one", id)
+		return comparison{}, refuse(
+			"ticket %d has no recorded base commit, because it was finished before Delegator recorded one", id,
+		)
 	}
 	base, err := resolveRecorded(root, ticket.Base, id, "base")
 	if err != nil {
@@ -117,7 +119,9 @@ func doneComparison(ticket store.Ticket) (comparison, error) {
 		return comparison{}, err
 	}
 	if base == commit {
-		return comparison{}, refuse("the base commit and the finished commit of ticket %d are the same commit, so there is no change to open", id)
+		return comparison{}, refuse(
+			"the base commit and the finished commit of ticket %d are the same commit, so there is no change to open", id,
+		)
 	}
 	return comparison{dir: root, revRange: base + ".." + commit}, nil
 }

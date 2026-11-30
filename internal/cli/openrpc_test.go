@@ -147,7 +147,9 @@ func openRPCDocumentValidator(t *testing.T, document openRPCDocument) *jsonschem
 	return openRPCResultValidatorWithCompiler(t, openRPCCompiler(t), document, "rpc.discover")
 }
 
-func openRPCResultValidatorWithCompiler(t *testing.T, compiler *jsonschema.Compiler, document openRPCDocument, method string) *jsonschema.Schema {
+func openRPCResultValidatorWithCompiler(
+	t *testing.T, compiler *jsonschema.Compiler, document openRPCDocument, method string,
+) *jsonschema.Schema {
 	t.Helper()
 	schema := openRPCMethodNamed(t, document, method).Result.Schema
 	if err := compiler.AddResource("result-schema.json", schema); err != nil {
@@ -163,7 +165,9 @@ func openRPCResultValidatorWithCompiler(t *testing.T, compiler *jsonschema.Compi
 // requiredResultFields deletes each field in turn from a copy of a valid
 // result and fails when the validator still accepts it. row reaches the object
 // to delete from, so an object result and an array of objects share the check.
-func requiredResultFields(t *testing.T, validator *jsonschema.Schema, result any, row func(any) map[string]any, fields ...string) {
+func requiredResultFields(
+	t *testing.T, validator *jsonschema.Schema, result any, row func(any) map[string]any, fields ...string,
+) {
 	t.Helper()
 	for _, field := range fields {
 		encoded, err := json.Marshal(result)
@@ -215,7 +219,10 @@ func rpcNullResult(t *testing.T, validator *jsonschema.Schema, dataDir, workDir,
 
 func TestRPCDiscoverNullResultContracts(t *testing.T) {
 	document := rpcDiscover(t)
-	methods := []string{"agents.add", "cancel", "config.set", "depend", "edit", "finish", "move", "pause", "queue.pause", "queue.start", "restart", "start", "ticket.depend", "ticket.edit", "ticket.move"}
+	methods := []string{
+		"agents.add", "cancel", "config.set", "depend", "edit", "finish", "move", "pause", "queue.pause", "queue.start",
+		"restart", "start", "ticket.depend", "ticket.edit", "ticket.move",
+	}
 	validators := make(map[string]*jsonschema.Schema, len(methods))
 	for _, method := range methods {
 		validators[method] = openRPCResultValidator(t, document, method)
@@ -536,7 +543,9 @@ func TestRPCDiscoverDescribesEveryCallableMethod(t *testing.T) {
 
 func TestRPCDiscoverPublishesCanonicalTicketMethods(t *testing.T) {
 	document := rpcDiscover(t)
-	for _, name := range []string{"list", "search", "show", "map", "edit", "move", "depend", "finish", "accept", "cancel", "restart", "run"} {
+	for _, name := range []string{
+		"list", "search", "show", "map", "edit", "move", "depend", "finish", "accept", "cancel", "restart", "run",
+	} {
 		legacy := openRPCMethodNamed(t, document, name)
 		canonical := openRPCMethodNamed(t, document, "ticket."+name)
 		if !strings.Contains(legacy.Description, "preferred command is `dg ticket "+name+"`") ||
@@ -622,7 +631,8 @@ func TestRPCNamespaceTraversalUsesOperationPolicy(t *testing.T) {
 	if names["group"] || names["group.talk"] || !names["group.stop"] {
 		t.Errorf("advertised methods = %v, want only the callable namespace child", names)
 	}
-	if got, want := openRPCMethodNamed(t, document, "group.stop").Result.Schema, nullResultSchema(); !reflect.DeepEqual(got, want) {
+	if got, want := openRPCMethodNamed(t, document, "group.stop").Result.Schema,
+		nullResultSchema(); !reflect.DeepEqual(got, want) {
 		t.Errorf("alias result schema = %#v, want pause operation schema %#v", got, want)
 	}
 }
@@ -670,7 +680,8 @@ func TestRPCDiscoverDescribesArgumentsAndFlags(t *testing.T) {
 		t.Errorf("depend paramStructure = %q, want by-name", depend.ParamStructure)
 	}
 	args := openRPCParamNamed(t, depend, "args")
-	if !args.Required || args.Schema["type"] != "array" || args.Schema["minItems"] != float64(1) || args.Schema["maxItems"] != float64(1) {
+	if !args.Required || args.Schema["type"] != "array" ||
+		args.Schema["minItems"] != float64(1) || args.Schema["maxItems"] != float64(1) {
 		t.Errorf("depend args = %#v, want one required array item", args)
 	}
 	after := openRPCParamNamed(t, depend, "after")
@@ -758,7 +769,9 @@ func TestRPCDiscoverVersionResultContract(t *testing.T) {
 		invalid bool
 	}{
 		{"actual handler result", actual, false},
-		{"additive field", map[string]any{"version": "v1.2.3", "schema": float64(1), "data_dir": "/data", "future": true}, false},
+		{"additive field", map[string]any{
+			"version": "v1.2.3", "schema": float64(1), "data_dir": "/data", "future": true,
+		}, false},
 		{"missing version", map[string]any{"schema": float64(1), "data_dir": "/data"}, true},
 		{"missing data_dir", map[string]any{"version": "v1.2.3", "schema": float64(1)}, true},
 		{"wrong schema type", map[string]any{"version": "v1.2.3", "schema": "1", "data_dir": "/data"}, true},
@@ -1203,7 +1216,8 @@ func TestRPCDiscoverShowResultContract(t *testing.T) {
 			result["actions"] = actionsWith("chat", map[string]any{"applicable": true, "available": true})
 		}},
 		{"wrong reason type", func(result map[string]any) {
-			result["actions"] = actionsWith("chat", map[string]any{"applicable": false, "available": false, "reason": float64(1)})
+			result["actions"] = actionsWith("chat",
+				map[string]any{"applicable": false, "available": false, "reason": float64(1)})
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -1438,7 +1452,8 @@ func TestRPCDiscoverListResultContract(t *testing.T) {
 		t.Errorf("queued DependsOn = %#v, want cancelled ticket %d", got, ids[store.Cancelled])
 	}
 	if byStatus[string(store.Running)]["Position"] != float64(0) || queued["Position"] == float64(0) {
-		t.Errorf("positions do not preserve list membership: queued %#v, running %#v", queued["Position"], byStatus[string(store.Running)]["Position"])
+		t.Errorf("positions do not preserve list membership: queued %#v, running %#v",
+			queued["Position"], byStatus[string(store.Running)]["Position"])
 	}
 
 	valid := maps.Clone(queued)

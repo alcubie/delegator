@@ -47,7 +47,9 @@ func searchCommand(dataDir *string, workDir string, cfg *config.Config) *cobra.C
 
 // searchTickets searches titles and description files for the selected
 // projects, keeping the editable descriptions out of the database.
-func searchTickets(dataDir, workDir string, cfg *config.Config, projectDir, pattern string) ([]store.OpenTicket, error) {
+func searchTickets(
+	dataDir, workDir string, cfg *config.Config, projectDir, pattern string,
+) ([]store.OpenTicket, error) {
 	tickets, err := listTickets(dataDir, workDir, cfg, projectDir)
 	if err != nil {
 		return nil, err
@@ -60,7 +62,8 @@ func searchTickets(dataDir, workDir string, cfg *config.Config, projectDir, patt
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nil, err
 		}
-		if strings.Contains(strings.ToLower(ticket.Title), pattern) || strings.Contains(strings.ToLower(string(prose)), pattern) {
+		if strings.Contains(strings.ToLower(ticket.Title), pattern) ||
+			strings.Contains(strings.ToLower(string(prose)), pattern) {
 			found = append(found, ticket)
 		}
 	}
