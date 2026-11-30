@@ -114,7 +114,8 @@ func Worktree(dataDir string, ticket store.Ticket) (path, branchName string, err
 			return "", "", err
 		}
 	}
-	return "", "", fmt.Errorf("every branch from %s to %s-%d is taken in %s; they probably come from another data directory or an earlier ticket",
+	return "", "", fmt.Errorf("every branch from %s to %s-%d is taken in %s; "+
+		"they probably come from another data directory or an earlier ticket",
 		ticket.Branch, ticket.Branch, maxBranchSuffix, ticket.Project.Path)
 }
 

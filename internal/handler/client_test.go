@@ -105,7 +105,9 @@ func TestTheTerminalIsNotServed(t *testing.T) {
 	_, wait := c.WaitForTerminalExit(t.Context(), acp.WaitForTerminalExitRequest{})
 	_, kill := c.KillTerminal(t.Context(), acp.KillTerminalRequest{})
 	_, release := c.ReleaseTerminal(t.Context(), acp.ReleaseTerminalRequest{})
-	for name, err := range map[string]error{"create": create, "output": output, "wait": wait, "kill": kill, "release": release} {
+	for name, err := range map[string]error{
+		"create": create, "output": output, "wait": wait, "kill": kill, "release": release,
+	} {
 		if err == nil || !strings.Contains(err.Error(), "terminal not supported") {
 			t.Errorf("terminal %s gave %v, and the client serves no terminal", name, err)
 		}

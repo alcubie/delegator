@@ -43,7 +43,11 @@ func Start(s *store.Store, id int64, cfg config.Config) error {
 // prior model leaves the loaded session unchanged. A ticket without a session
 // has none to continue, so a new session starts in the existing worktree with
 // the current defaults.
-func sessionAgent(s *store.Store, ticket store.Ticket, cfg config.Config) (store.Agent, string, sql.Null[int64], error) {
+func sessionAgent(
+	s *store.Store,
+	ticket store.Ticket,
+	cfg config.Config,
+) (store.Agent, string, sql.Null[int64], error) {
 	if ticket.Session == "" {
 		agent, err := s.Agent(cfg.DefaultAgent)
 		return agent, cfg.DefaultModel, sql.Null[int64]{}, err
@@ -188,7 +192,13 @@ type supervisorTimer struct {
 // startSupervisorTimer marks a run over and stops the process group when its
 // limit expires. The state is written first because the supervisor belongs to
 // the group being stopped and cannot report after the final signal.
-func startSupervisorTimer(s *store.Store, runID int64, pid int, limit time.Duration, cancel context.CancelFunc) *supervisorTimer {
+func startSupervisorTimer(
+	s *store.Store,
+	runID int64,
+	pid int,
+	limit time.Duration,
+	cancel context.CancelFunc,
+) *supervisorTimer {
 	watch := &supervisorTimer{}
 	if limit <= 0 {
 		return watch
@@ -216,7 +226,16 @@ func (t *supervisorTimer) Close() error {
 // use the claimed runID, since a restart may create a newer run. Setup
 // failures close the run and mark the ticket failed so it does not keep
 // occupying capacity.
-func supervise(s *store.Store, cfg config.Config, ticket store.Ticket, runID int64, agent store.Agent, model string, text firstPrompt, note string) (err error) {
+func supervise(
+	s *store.Store,
+	cfg config.Config,
+	ticket store.Ticket,
+	runID int64,
+	agent store.Agent,
+	model string,
+	text firstPrompt,
+	note string,
+) (err error) {
 	dataDir := s.DataDir()
 	id := ticket.ID
 	// Any return without dg finish must fail the claimed ticket.

@@ -186,7 +186,8 @@ func TestWorktreeMakesTheWorktreeOnItsBranch(t *testing.T) {
 	if got := testfix.GitOut(t, path, "rev-parse", "--abbrev-ref", "HEAD"); got != "delegator/7-add-the-thing" {
 		t.Errorf("branch = %s, want delegator/7-add-the-thing", got)
 	}
-	if got, want := testfix.GitOut(t, path, "rev-parse", "HEAD"), testfix.GitOut(t, repo, "rev-parse", "main"); got != want {
+	if got, want := testfix.GitOut(t, path, "rev-parse", "HEAD"),
+		testfix.GitOut(t, repo, "rev-parse", "main"); got != want {
 		t.Errorf("the worktree starts at %s, want main at %s", got, want)
 	}
 }
