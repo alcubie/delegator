@@ -24,8 +24,8 @@ derive the shape of the repository by reading it.
 - `internal/config` describes the instance settings stored in SQLite.
 - `internal/testfix` holds the fixtures that more than one package's tests need.
 
-`just check` runs the formatter, vet, staticcheck and the coverage floor, and
-the pre-commit hook runs it. `just test` alone is faster while you work.
+`just check` runs the formatter, vet, staticcheck, `lll` (120 characters per Go
+line) and the coverage floor, and the pre-commit hook runs it. `just test` alone is faster while you work.
 `just integration` drives a real agent and costs money, so it is not in
 `just check`.
 
