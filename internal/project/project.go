@@ -307,6 +307,22 @@ func mergeTree(root, revision, into string) (tree string, clean bool, err error)
 	return "", false, err
 }
 
+// Landed reports whether commit has landed in the branch named by into: a
+// merge of the commit into the branch, made in memory, gives the tree that the
+// branch already has. A merge with a conflict has not landed. Every other
+// failure of Git is an error.
+func Landed(root, commit, into string) (bool, error) {
+	tree, clean, err := mergeTree(root, commit, into)
+	if err != nil || !clean {
+		return false, err
+	}
+	have, err := gitOutput(root, "rev-parse", into+"^{tree}")
+	if err != nil {
+		return false, err
+	}
+	return tree == have, nil
+}
+
 // MergeBase returns the best common ancestor of revision and the branch named
 // by into, or the empty string when the two share no history.
 func MergeBase(root, revision, into string) (string, error) {
