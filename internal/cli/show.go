@@ -319,6 +319,15 @@ func mergesCleanlySchema() map[string]any {
 	}
 }
 
+// landedSchema describes the landed answer for RPC discovery. Every result
+// that reports it describes it the same way.
+func landedSchema() map[string]any {
+	return map[string]any{
+		"type":        []string{"boolean", "null"},
+		"description": "Whether the work of a ready ticket is in the default branch of its project, or null for a ticket that isn't ready, holds no commit, or when Git fails.",
+	}
+}
+
 // showResultSchema describes ticketJSON for RPC discovery. Nullable fields
 // remain required so consumers can distinguish a known missing value from an
 // older response that does not describe the field. Additional properties stay
@@ -365,10 +374,7 @@ func showResultSchema() map[string]any {
 				"items": map[string]any{"type": "integer", "minimum": 1},
 			},
 			"merges_cleanly": mergesCleanlySchema(),
-			"landed": map[string]any{
-				"type":        []string{"boolean", "null"},
-				"description": "Whether the work of a ready ticket is in the default branch of its project, or null for a ticket that isn't ready, holds no commit, or when Git fails.",
-			},
+			"landed":         landedSchema(),
 			"actions": map[string]any{
 				"type": "object",
 				"description": "Whether the ticket's commands can run on it, keyed by the " +

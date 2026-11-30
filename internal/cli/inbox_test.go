@@ -32,14 +32,14 @@ const (
 // render writes one inbox at testNow and returns each line of it.
 func render(t *testing.T, box inbox.Inbox) []string {
 	t.Helper()
-	return renderMerges(t, box, nil)
+	return renderMerges(t, box, nil, nil)
 }
 
 // renderMerges writes one inbox whose ready tickets carry merge answers.
-func renderMerges(t *testing.T, box inbox.Inbox, merges mergeAnswers) []string {
+func renderMerges(t *testing.T, box inbox.Inbox, merges mergeAnswers, landed landedAnswers) []string {
 	t.Helper()
 	var out bytes.Buffer
-	writeInbox(&out, box, colourAuto, testNow, testDone, merges)
+	writeInbox(&out, box, colourAuto, testNow, testDone, merges, landed)
 	return strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
 }
 
@@ -230,6 +230,27 @@ func TestWriteInboxPutsTheNoteAndTheDurationInOneColumn(t *testing.T) {
 	})
 }
 
+func TestWriteInboxMarksAReadyTicketThatLanded(t *testing.T) {
+	box := inbox.Inbox{
+		QueueRunning: true,
+		Ready: []store.OpenTicket{
+			{ID: 4, Project: "/projects/web-api", Title: "Take the retry out of the client", Status: store.Ready},
+			{ID: 7, Project: "/projects/web-api", Title: "Add a limit on the rate", Status: store.Ready},
+			{ID: 9, Project: "/projects/web-api", Title: "Move to a new version of Go", Status: store.Ready},
+		},
+	}
+
+	got := renderMerges(t, box, mergeAnswers{4: new(false), 7: new(false)},
+		landedAnswers{4: new(true), 7: new(false), 9: nil})
+
+	wantLines(t, got[3:7], []string{
+		"READY",
+		"  4 web-api  Take the retry out of the client                merged",
+		"  7 web-api  Add a limit on the rate                       conflict",
+		"  9 web-api  Move to a new version of Go",
+	})
+}
+
 // The marker tells the person a merge is necessary before they open the
 // review. A clean ticket is the ordinary one and a ticket Git gave no answer
 // for says nothing, so neither carries a note.
@@ -248,7 +269,7 @@ func TestWriteInboxMarksTheReadyTicketThatConflicts(t *testing.T) {
 		}},
 	}
 
-	wantLines(t, renderMerges(t, box, mergeAnswers{4: new(false), 7: new(true)}), []string{
+	wantLines(t, renderMerges(t, box, mergeAnswers{4: new(false), 7: new(true)}, nil), []string{
 		statusRunning,
 		doneGroup,
 		"  none",
@@ -288,7 +309,7 @@ func TestWriteInboxEndsNotesAtTheTerminalEdge(t *testing.T) {
 			Status: store.Queued, DependsOn: []int64{4, 7},
 		}},
 	}
-	writeInbox(terminal, box, colourNever, testNow, testDone, nil)
+	writeInbox(terminal, box, colourNever, testNow, testDone, nil, nil)
 
 	reader := bufio.NewReader(output)
 	found := make(map[string]bool)
@@ -490,7 +511,7 @@ func TestWriteInboxStartsWithTheStateOfTheQueue(t *testing.T) {
 		"paused with none":     {inbox.Inbox{}, statusPaused},
 	} {
 		var out bytes.Buffer
-		writeInbox(&out, c.box, colourAuto, testNow, testDone, nil)
+		writeInbox(&out, c.box, colourAuto, testNow, testDone, nil, nil)
 		if !strings.HasPrefix(out.String(), c.want+"\n") {
 			t.Errorf("%s: the inbox does not start with %q:\n%s", name, c.want, out.String())
 		}
@@ -631,7 +652,7 @@ func TestWriteInboxSaysTheWindowOfDone(t *testing.T) {
 	box := inbox.Inbox{Queued: []store.OpenTicket{{ID: 1, Project: "/projects/one", Title: "a title"}}}
 
 	var out bytes.Buffer
-	writeInbox(&out, box, colourAuto, testNow, 6*time.Hour, nil)
+	writeInbox(&out, box, colourAuto, testNow, 6*time.Hour, nil, nil)
 
 	got := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
 	if want := "DONE (last 6h)"; !slices.Contains(got, want) {
