@@ -158,7 +158,9 @@ func TestTicketAcceptRPCMatchesRootResult(t *testing.T) {
 
 func TestTicketLifecycleCommandFlagsHaveIndependentBindings(t *testing.T) {
 	root := Root(t.TempDir())
-	for _, test := range []struct{ command, flag, value string }{{"accept", "force", "true"}, {"restart", "model", "changed"}} {
+	for _, test := range []struct{ command, flag, value string }{
+		{"accept", "force", "true"}, {"restart", "model", "changed"},
+	} {
 		rootCommand, _, err := root.Find([]string{test.command})
 		if err != nil {
 			t.Fatal(err)

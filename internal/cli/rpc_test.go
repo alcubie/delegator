@@ -99,7 +99,10 @@ func TestRPCDoesNotExposeNamespacesOrOpenAnEditor(t *testing.T) {
 		`{"jsonrpc":"2.0","method":"queue","id":"queue-namespace"}`,
 		fmt.Sprintf(`{"jsonrpc":"2.0","method":"ticket.create","params":{"project":%q},"id":"editor"}`, repo),
 		fmt.Sprintf(`{"jsonrpc":"2.0","method":"ticket.create","params":{"args":[],"project":%q},"id":"empty-args"}`, repo),
-		fmt.Sprintf(`{"jsonrpc":"2.0","method":"ticket.create","params":{"args":["stdin body"],"project":%q,"body-file":"-"},"id":"stdin"}`, repo),
+		fmt.Sprintf(
+			`{"jsonrpc":"2.0","method":"ticket.create",`+
+				`"params":{"args":["stdin body"],"project":%q,"body-file":"-"},"id":"stdin"}`,
+			repo),
 	} {
 		out, err := rpcIn(t, dataDir, t.TempDir(), request)
 		if err != nil {
@@ -252,7 +255,8 @@ func TestRPCArgumentsCannotRetargetResolvedOperations(t *testing.T) {
 		{"inbox", `{"args":["show"]}`, []string{"--", "show"}},
 		{"config", `{"args":["get"]}`, []string{"config", "--", "get"}},
 		{"show", `{"args":["-1"]}`, []string{"show", "--", "-1"}},
-		{"ticket.create", `{"args":["runs"],"project":"/project"}`, []string{"ticket", "create", "--project", "/project", "--", "runs"}},
+		{"ticket.create", `{"args":["runs"],"project":"/project"}`,
+			[]string{"ticket", "create", "--project", "/project", "--", "runs"}},
 	}
 	for _, test := range tests {
 		t.Run(test.method, func(t *testing.T) {
@@ -475,7 +479,8 @@ func TestRPCPassesArgsAndRepeatedFlags(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out, err := rpcIn(t, dataDir, repo, fmt.Sprintf(`{"jsonrpc":"2.0","method":"depend","params":{"args":[%d],"after":[%d,%d]},"id":null}`, third, first, second))
+	out, err := rpcIn(t, dataDir, repo, fmt.Sprintf(
+		`{"jsonrpc":"2.0","method":"depend","params":{"args":[%d],"after":[%d,%d]},"id":null}`, third, first, second))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -524,7 +529,9 @@ func TestRPCTicketCreateRequiresAProjectAndUsesIt(t *testing.T) {
 	workDir := t.TempDir()
 	repo := testfix.Repo(t, repoBranch)
 
-	out, err := rpcIn(t, dataDir, workDir, `{"jsonrpc":"2.0","method":"ticket.create","params":{"args":["No implicit project","The request must name one."]},"id":"missing-project"}`)
+	out, err := rpcIn(t, dataDir, workDir,
+		`{"jsonrpc":"2.0","method":"ticket.create",`+
+			`"params":{"args":["No implicit project","The request must name one."]},"id":"missing-project"}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -538,7 +545,9 @@ func TestRPCTicketCreateRequiresAProjectAndUsesIt(t *testing.T) {
 		t.Errorf("rejected request created %d tickets, want none", len(tickets))
 	}
 
-	out, err = rpcIn(t, dataDir, workDir, fmt.Sprintf(`{"jsonrpc":"2.0","method":"ticket.create","params":{"args":["Explicit project","The request named its project."],"project":%q},"id":1}`, repo))
+	out, err = rpcIn(t, dataDir, workDir, fmt.Sprintf(
+		`{"jsonrpc":"2.0","method":"ticket.create",`+
+			`"params":{"args":["Explicit project","The request named its project."],"project":%q},"id":1}`, repo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -564,7 +573,9 @@ func TestRPCTicketCreateKeepsActionNamesAsCreationData(t *testing.T) {
 	dataDir := t.TempDir()
 	repo := testfix.Repo(t, repoBranch)
 	for _, title := range []string{"runs", "create", "accept"} {
-		request := fmt.Sprintf(`{"jsonrpc":"2.0","method":"ticket.create","params":{"args":[%q,"body; $(literal)"],"project":%q},"id":1}`, title, repo)
+		request := fmt.Sprintf(
+			`{"jsonrpc":"2.0","method":"ticket.create","params":{"args":[%q,"body; $(literal)"],"project":%q},"id":1}`,
+			title, repo)
 		out, err := rpcIn(t, dataDir, t.TempDir(), request)
 		if err != nil {
 			t.Fatal(err)
@@ -587,7 +598,9 @@ func TestRPCBatchKeepsResponseOrder(t *testing.T) {
 	dataDir := t.TempDir()
 	repo := testfix.Repo(t, repoBranch)
 
-	out, err := rpcIn(t, dataDir, repo, `[{"jsonrpc":"2.0","method":"version","params":{},"id":1},{"jsonrpc":"2.0","method":"show","params":{"args":[9999]},"id":2}]`)
+	out, err := rpcIn(t, dataDir, repo,
+		`[{"jsonrpc":"2.0","method":"version","params":{},"id":1},`+
+			`{"jsonrpc":"2.0","method":"show","params":{"args":[9999]},"id":2}]`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -624,7 +637,9 @@ func TestRPCListReturnsTheListValueWithoutWritingRows(t *testing.T) {
 // rpcDocument reads a command's document from the protocol result.
 func rpcDocument(t *testing.T, dataDir, workDir, method string, args ...string) map[string]any {
 	t.Helper()
-	request, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "method": method, "params": map[string]any{"args": append([]string{}, args...)}, "id": 1})
+	request, err := json.Marshal(map[string]any{
+		"jsonrpc": "2.0", "method": method, "params": map[string]any{"args": append([]string{}, args...)}, "id": 1,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

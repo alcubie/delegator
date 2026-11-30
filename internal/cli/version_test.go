@@ -56,7 +56,8 @@ func gitDescribe(t *testing.T, root string) string {
 // justIn runs one recipe of the justfile and returns what it wrote.
 func justIn(t *testing.T, root string, args ...string) string {
 	t.Helper()
-	return output(t, "just", append([]string{"--justfile", filepath.Join(root, "justfile"), "--working-directory", root}, args...)...)
+	return output(t, "just",
+		append([]string{"--justfile", filepath.Join(root, "justfile"), "--working-directory", root}, args...)...)
 }
 
 func TestVersionOfABuildWithNoValue(t *testing.T) {
