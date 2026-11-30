@@ -157,7 +157,10 @@ func dependsOnText(ids []int64) string {
 // done supplies the acceptance window shown in the heading, and merges the
 // answer that marks a ready ticket in conflict, and landed the answer that
 // marks one that has merged.
-func writeInbox(out io.Writer, box inbox.Inbox, mode colourMode, now time.Time, done time.Duration, merges mergeAnswers, landed landedAnswers) {
+func writeInbox(
+	out io.Writer, box inbox.Inbox, mode colourMode, now time.Time, done time.Duration, merges mergeAnswers,
+	landed landedAnswers,
+) {
 	gs := groups(box, done)
 	fmt.Fprintln(out, statusLine(out, box, mode))
 	if empty(gs) {

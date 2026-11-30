@@ -119,7 +119,8 @@ func TestMapAChain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got, want := mapIn(t, dataDir, repo, second), "0 of 3 done\n○ #1 Remove staging infrastructure\n  ○ #2 Add rate limiting\n    ○ #3 Deploy it\n"; got != want {
+	if got, want := mapIn(t, dataDir, repo, second),
+		"0 of 3 done\n○ #1 Remove staging infrastructure\n  ○ #2 Add rate limiting\n    ○ #3 Deploy it\n"; got != want {
 		t.Errorf("dg map wrote:\n%s\nwant:\n%s", got, want)
 	}
 }

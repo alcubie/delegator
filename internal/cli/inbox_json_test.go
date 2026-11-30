@@ -575,7 +575,8 @@ func TestRunJSONTakesNoColour(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, mode := range []string{"always", "never", "auto"} {
-		got, err := rpcIn(t, dataDir, repo, fmt.Sprintf(`{"jsonrpc":"2.0","method":"inbox","params":{"color":%q},"id":1}`, mode))
+		request := fmt.Sprintf(`{"jsonrpc":"2.0","method":"inbox","params":{"color":%q},"id":1}`, mode)
+		got, err := rpcIn(t, dataDir, repo, request)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -642,7 +643,11 @@ func TestInboxJSONIncludesCompletedAndHiddenRelationships(t *testing.T) {
 		if row["id"] != float64(dependent) {
 			continue
 		}
-		for key, want := range map[string][]any{"depends_on": {float64(first)}, "all_depends_on": {float64(first), float64(completed)}} {
+		wantByKey := map[string][]any{
+			"depends_on":     {float64(first)},
+			"all_depends_on": {float64(first), float64(completed)},
+		}
+		for key, want := range wantByKey {
 			if got, ok := row[key].([]any); !ok || !slices.Equal(got, want) {
 				t.Errorf("%s = %#v, want %#v", key, row[key], want)
 			}

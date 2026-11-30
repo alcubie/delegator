@@ -75,16 +75,33 @@ func inboxResultSchema() map[string]any {
 				"type":        "array",
 				"items":       map[string]any{"type": "integer", "minimum": 1},
 			},
-			"all_depends_on": map[string]any{"description": "All prerequisite ticket IDs, including completed tickets and tickets outside the inbox, in ascending order.", "type": "array", "items": map[string]any{"type": "integer", "minimum": 1}},
-			"blocks":         map[string]any{"description": "All dependent ticket IDs, including completed tickets and tickets outside the inbox, in ascending order.", "type": "array", "items": map[string]any{"type": "integer", "minimum": 1}},
-			"runs":           map[string]any{"description": "Number of recorded runs of the ticket, including failed and cancelled runs.", "type": "integer", "minimum": 0},
+			"all_depends_on": map[string]any{
+				"description": "All prerequisite ticket IDs, including completed tickets and tickets outside the inbox, " +
+					"in ascending order.",
+				"type":  "array",
+				"items": map[string]any{"type": "integer", "minimum": 1},
+			},
+			"blocks": map[string]any{
+				"description": "All dependent ticket IDs, including completed tickets and tickets outside the inbox, " +
+					"in ascending order.",
+				"type":  "array",
+				"items": map[string]any{"type": "integer", "minimum": 1},
+			},
+			"runs": map[string]any{
+				"description": "Number of recorded runs of the ticket, including failed and cancelled runs.",
+				"type":        "integer",
+				"minimum":     0,
+			},
 			"created":        timestamp,
 			"accepted":       timestamp,
 			"started":        timestamp,
 			"merges_cleanly": mergesCleanlySchema(),
 			"landed":         landedSchema(),
 		},
-		"required":             []string{"id", "title", "status", "project", "depends_on", "all_depends_on", "blocks", "runs", "created", "accepted", "started", "merges_cleanly", "landed"},
+		"required": []string{
+			"id", "title", "status", "project", "depends_on", "all_depends_on", "blocks", "runs", "created", "accepted",
+			"started", "merges_cleanly", "landed",
+		},
 		"additionalProperties": true,
 	}
 	groups := map[string]any{}

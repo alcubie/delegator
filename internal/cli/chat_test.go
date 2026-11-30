@@ -321,7 +321,11 @@ func TestChatTakesTheResumeOfTheRegistry(t *testing.T) {
 	dataDir := t.TempDir()
 	ticketID, repo, session := chattableTicket(t, dataDir)
 	s := testfix.OpenStore(t, dataDir)
-	if err := s.SaveAgent(store.Agent{Name: "claude", Argv: []string{"claude-agent-acp"}, Resume: []string{"my-claude", "--continue", "{session}"}}); err != nil {
+	if err := s.SaveAgent(store.Agent{
+		Name:   "claude",
+		Argv:   []string{"claude-agent-acp"},
+		Resume: []string{"my-claude", "--continue", "{session}"},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	record := useChat(t, "true")

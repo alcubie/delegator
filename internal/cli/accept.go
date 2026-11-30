@@ -41,7 +41,8 @@ func acceptCommand(dataDir *string, workDir string, cfg *config.Config, commandP
 		Use:   "accept [id]",
 		Short: "Close a ready ticket.",
 		Long: "Accept a ready ticket after its branch has been merged, mark it done, attempt to remove its " +
-			"worktree, and start queued work if capacity is available. With no ID, accept the first ready ticket for the selected project.",
+			"worktree, and start queued work if capacity is available. With no ID, accept the first " +
+			"ready ticket for the selected project.",
 		Example: fmt.Sprintf(`  %s 42
   %s
   %s 42 --force`, commandPath, commandPath, commandPath),
@@ -65,7 +66,11 @@ func acceptCommand(dataDir *string, workDir string, cfg *config.Config, commandP
 				var worktree run.AcceptanceWorktree
 				err = s.ChangeStatusWithCommit(id, store.Done, func() (string, error) {
 					if !force {
-						if err := project.RequireBranchMerged(ticket.Project.Path, ticket.Branch, ticket.Project.DefaultBranch); err != nil {
+						if err := project.RequireBranchMerged(
+							ticket.Project.Path,
+							ticket.Branch,
+							ticket.Project.DefaultBranch,
+						); err != nil {
 							return "", err
 						}
 					}
@@ -85,7 +90,9 @@ func acceptCommand(dataDir *string, workDir string, cfg *config.Config, commandP
 						fmt.Fprintf(cmd.ErrOrStderr(), "warning: could not remove worktree for ticket %d at %s: %v\n", id, path, err)
 					}
 				case run.WorktreeUnregistered:
-					fmt.Fprintf(cmd.ErrOrStderr(), "warning: ticket %d worktree at %s has no .git entry; preserving its contents because cleanliness could not be verified; inspect it manually\n", id, path)
+					fmt.Fprintf(cmd.ErrOrStderr(),
+						"warning: ticket %d worktree at %s has no .git entry; preserving its contents because "+
+							"cleanliness could not be verified; inspect it manually\n", id, path)
 				}
 				if err := writeValue(cmd.OutOrStdout(), ticketID{ID: id}, false, func(out io.Writer) {
 					if len(args) == 0 {
