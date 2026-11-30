@@ -431,7 +431,8 @@ func TestConflictingReadsTheDefaultBranchOnceForAProject(t *testing.T) {
 		t.Errorf("the check ran %d merge-tree calls, want one for each ticket", got)
 	}
 	if got := calls("main^{commit}"); got != 2 {
-		t.Errorf("the check read the default branch %d times for one project, want 2: the landed pass and the merge pass, however many tickets", got)
+		t.Errorf("the check read the default branch %d times for one project, want 2: "+
+			"the landed pass and the merge pass, however many tickets", got)
 	}
 }
 
