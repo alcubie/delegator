@@ -114,7 +114,8 @@ func TestInitPersistsInstalledAdapterOutsidePATH(t *testing.T) {
 	if err := runInit(cmd, s, &cfg, initOptions{}, readAgentSelection, install); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "Setup complete") || strings.Contains(out.String(), "ACP command or absolute path") {
+	if !strings.Contains(out.String(), "Setup complete") ||
+		strings.Contains(out.String(), "ACP command or absolute path") {
 		t.Fatalf("setup did not finish automatically:\n%s", out.String())
 	}
 	// Reopen the store to verify the command survives across dg invocations.
