@@ -849,6 +849,26 @@ func TestRunShowJSONReportsWhetherAReadyTicketLanded(t *testing.T) {
 	}
 }
 
+func TestRunShowJSONReportsNoMergeAnswerForALandedTicket(t *testing.T) {
+	dataDir := t.TempDir()
+	repo := testfix.Repo(t, repoBranch)
+	s := testfix.OpenStore(t, dataDir)
+	id := readyChangeIn(t, s, dataDir, repo, "the ticket that lands")
+
+	if got := showJSON(t, dataDir, repo, fmt.Sprint(id))["merges_cleanly"]; got != true {
+		t.Errorf("merges_cleanly before the merge = %#v, want true", got)
+	}
+	ticket, err := s.Ticket(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	testfix.GitIn(t, repo, "merge", "--no-ff", "-m", "merge the ticket", ticket.Branch)
+	shown := showJSON(t, dataDir, repo, fmt.Sprint(id))
+	if shown["landed"] != true || shown["merges_cleanly"] != nil {
+		t.Errorf("landed = %#v, merges_cleanly = %#v after the merge, want true and null", shown["landed"], shown["merges_cleanly"])
+	}
+}
+
 func TestRunShowJSONReportsNoLandedAnswerForATicketThatIsNotReady(t *testing.T) {
 	dataDir := t.TempDir()
 	repo := testfix.Repo(t, repoBranch)

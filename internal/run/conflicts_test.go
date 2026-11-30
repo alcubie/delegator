@@ -229,6 +229,9 @@ func TestConflictingChecksATicketOnceForOneCommitOfTheDefaultBranch(t *testing.T
 	s, repo := readyStore(t)
 	id := readyIn(t, s, repo, "the ticket the default branch overtook")
 	overtake(t, repo)
+	if _, err := LandedAnswers(s); err != nil {
+		t.Fatal(err)
+	}
 	calls := countingGit(t)
 
 	first, err := Conflicting(s)
@@ -412,6 +415,9 @@ func TestConflictingReadsTheDefaultBranchOnceForAProject(t *testing.T) {
 	readyIn(t, s, repo, "the first ticket")
 	readyIn(t, s, repo, "the second ticket")
 	testfix.CommitFileIn(t, repo, "other.txt", "the change of another ticket\n", "another ticket landed")
+	if _, err := LandedAnswers(s); err != nil {
+		t.Fatal(err)
+	}
 	calls := countingGit(t)
 
 	got, err := Conflicting(s)
@@ -424,8 +430,8 @@ func TestConflictingReadsTheDefaultBranchOnceForAProject(t *testing.T) {
 	if got := calls("merge-tree"); got != 2 {
 		t.Errorf("the check ran %d merge-tree calls, want one for each ticket", got)
 	}
-	if got := calls("rev-parse"); got != 1 {
-		t.Errorf("the check ran %d rev-parse calls for one project, want 1", got)
+	if got := calls("main^{commit}"); got != 2 {
+		t.Errorf("the check read the default branch %d times for one project, want 2: the landed pass and the merge pass, however many tickets", got)
 	}
 }
 
@@ -864,5 +870,25 @@ func TestMergeAnswersGivesNilForAProjectWhosePathIsGone(t *testing.T) {
 
 	if answer, ok := got[id]; !ok || answer != nil {
 		t.Errorf("the answer is %v, present %v; want nil", answer, ok)
+	}
+}
+
+func TestReconcileStartsNoRunForALandedTicketTheDefaultBranchOvertook(t *testing.T) {
+	s, repo := readyStore(t)
+	id := readyIn(t, s, repo, "the ticket that landed")
+	land(t, repo, id)
+	wantAnswer(t, landedAnswers(t, s)[id], true)
+	overtake(t, repo)
+	launch, started := recordingConflicts()
+
+	if err := Reconcile(s, noStarts(t), launch, conflictConfig); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := started(); len(got) != 0 {
+		t.Errorf("the conflict runs started for %v, want none", got)
+	}
+	if got, err := MergeAnswers(s); err != nil || got[id] != nil {
+		t.Errorf("MergeAnswers = %v, %v, want nil for the landed ticket", got[id], err)
 	}
 }

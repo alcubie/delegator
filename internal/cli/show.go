@@ -315,7 +315,7 @@ func mergesCleanlySchema() map[string]any {
 		"type": []string{"boolean", "null"},
 		"description": "Whether the commit of the ticket merges into the default branch " +
 			"of its project without conflicts, or null for a ticket that holds no " +
-			"commit waiting to be merged.",
+			"commit waiting to be merged or whose work has landed in the default branch.",
 	}
 }
 
@@ -482,8 +482,8 @@ func writeOnly(out io.Writer, s shown, only onlyField) {
 // default branch of its project, which moves while the ticket is in work.
 // Only a ready ticket that reported a commit has an answer, and the status is
 // read first, so a ticket that holds nothing to merge costs no Git process.
-func mergesCleanly(ticket store.Ticket) (*bool, error) {
-	if ticket.Status != store.Ready || ticket.Commit == "" {
+func mergesCleanly(ticket store.Ticket, landed *bool) (*bool, error) {
+	if ticket.Status != store.Ready || ticket.Commit == "" || (landed != nil && *landed) {
 		return nil, nil
 	}
 	clean, err := project.MergesCleanly(ticket.Project.Path, ticket.Commit, ticket.Project.DefaultBranch)
@@ -541,12 +541,12 @@ func showTicket(s *store.Store, id int64) (ticketJSON, error) {
 		"restart": actionValue(restartAvailable(ticket)),
 	}
 
-	t.MergesCleanly, err = mergesCleanly(ticket)
+	t.Landed, err = run.LandedAnswer(s, id)
 	if err != nil {
 		return ticketJSON{}, err
 	}
 
-	t.Landed, err = run.LandedAnswer(s, id)
+	t.MergesCleanly, err = mergesCleanly(ticket, t.Landed)
 	if err != nil {
 		return ticketJSON{}, err
 	}
