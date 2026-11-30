@@ -30,6 +30,7 @@ type inboxJSON struct {
 	now    time.Time
 	done   time.Duration
 	merges mergeAnswers
+	landed landedAnswers
 }
 
 // inboxTicketJSON represents one inbox row. Fields shared with the show result
@@ -44,6 +45,7 @@ type inboxTicketJSON struct {
 	Blocks        []int64 `json:"blocks"`
 	Runs          int     `json:"runs"`
 	MergesCleanly *bool   `json:"merges_cleanly"`
+	Landed        *bool   `json:"landed"`
 
 	// Timestamps use RFC 3339; absent times are null. Started is the
 	// latest run start, allowing clients to update elapsed time without
@@ -80,8 +82,13 @@ func inboxResultSchema() map[string]any {
 			"accepted":       timestamp,
 			"started":        timestamp,
 			"merges_cleanly": mergesCleanlySchema(),
+			"landed": map[string]any{
+				"type": []string{"boolean", "null"},
+				"description": "Whether the commit of the ticket is already in the default branch " +
+					"of its project, or null for a ticket that holds no commit waiting to be merged.",
+			},
 		},
-		"required":             []string{"id", "title", "status", "project", "depends_on", "all_depends_on", "blocks", "runs", "created", "accepted", "started", "merges_cleanly"},
+		"required":             []string{"id", "title", "status", "project", "depends_on", "all_depends_on", "blocks", "runs", "created", "accepted", "started", "merges_cleanly", "landed"},
 		"additionalProperties": true,
 	}
 	groups := map[string]any{}
@@ -103,9 +110,9 @@ func inboxResultSchema() map[string]any {
 }
 
 // inboxTickets converts a group to JSON rows. Empty groups use [] rather than
-// null. merges holds answers for the ready group alone, so every other row
+// null. merges and landed hold answers for the ready group alone, so every other row
 // reports null.
-func inboxTickets(tickets []store.OpenTicket, merges mergeAnswers) []inboxTicketJSON {
+func inboxTickets(tickets []store.OpenTicket, merges mergeAnswers, landed landedAnswers) []inboxTicketJSON {
 	rows := make([]inboxTicketJSON, 0, len(tickets))
 	for _, t := range tickets {
 		rows = append(rows, inboxTicketJSON{
@@ -121,6 +128,7 @@ func inboxTickets(tickets []store.OpenTicket, merges mergeAnswers) []inboxTicket
 			Accepted:      nullableTime(t.Accepted),
 			Started:       nullableTime(t.Started),
 			MergesCleanly: merges[t.ID],
+			Landed:        landed[t.ID],
 		})
 	}
 	return rows
@@ -136,18 +144,19 @@ func queueState(running bool) string {
 
 // inboxValue turns the inbox into the value that dg writes. Its unexported
 // fields hold the values the text renderer needs alongside the JSON form.
-func inboxValue(box inbox.Inbox, now time.Time, done time.Duration, merges mergeAnswers) inboxJSON {
+func inboxValue(box inbox.Inbox, now time.Time, done time.Duration, merges mergeAnswers, landed landedAnswers) inboxJSON {
 	return inboxJSON{
 		Queue:     queueState(box.QueueRunning),
 		DoneHours: int(done / time.Hour),
-		Done:      inboxTickets(box.Done, merges),
-		Ready:     inboxTickets(box.Ready, merges),
-		Running:   inboxTickets(box.Running, merges),
-		Failed:    inboxTickets(box.Failed, merges),
-		Queued:    inboxTickets(box.Queued, merges),
+		Done:      inboxTickets(box.Done, merges, landed),
+		Ready:     inboxTickets(box.Ready, merges, landed),
+		Running:   inboxTickets(box.Running, merges, landed),
+		Failed:    inboxTickets(box.Failed, merges, landed),
+		Queued:    inboxTickets(box.Queued, merges, landed),
 		box:       box,
 		now:       now,
 		done:      done,
 		merges:    merges,
+		landed:    landed,
 	}
 }

@@ -22,11 +22,11 @@ var jsonGroups = []string{"done", "ready", "running", "failed", "queued"}
 // jsonInboxFields is every key that one ticket of RPC inbox result holds.
 var jsonInboxFields = []string{
 	"id", "title", "status", "project", "depends_on", "all_depends_on", "blocks", "runs",
-	"created", "accepted", "started", "merges_cleanly",
+	"created", "accepted", "started", "merges_cleanly", "landed",
 }
 
 // inboxOnlyFields is every key of an inbox row that the show result lacks.
-var inboxOnlyFields = []string{"depends_on", "all_depends_on", "blocks", "runs", "started"}
+var inboxOnlyFields = []string{"depends_on", "all_depends_on", "blocks", "runs", "started", "landed"}
 
 // eachGroup creates one ticket per inbox group and returns the store,
 // repository, and IDs keyed by group name.
@@ -463,6 +463,38 @@ func TestRunJSONReportsWhetherAReadyTicketMerges(t *testing.T) {
 		if answer != test.want {
 			t.Errorf("merges_cleanly = %#v for ticket %d of %q, want %#v",
 				answer, test.id, test.group, test.want)
+		}
+	}
+}
+
+func TestRunJSONReportsWhetherAReadyTicketLanded(t *testing.T) {
+	dataDir := t.TempDir()
+	repo := testfix.Repo(t, repoBranch)
+	s := testfix.OpenStore(t, dataDir)
+	landed := readyChangeIn(t, s, dataDir, repo, "the ticket that landed")
+	waiting := readyWorktreeIn(t, s, dataDir, repo, "the ticket that waits")
+	commitReadyFile(t, s, dataDir, waiting, "another-file.txt")
+	running := queuedIn(t, s, repo, "the ticket in work")
+	if _, err := s.Claim(running, "delegator/running", testAgentID); err != nil {
+		t.Fatal(err)
+	}
+	testfix.CommitFileIn(t, repo, ticketWorkFile, "the ticket change\n", "squash merge")
+
+	got := readInboxJSON(t, dataDir, repo)
+
+	for _, test := range []struct {
+		group string
+		id    int64
+		want  any
+	}{
+		{"ready", landed, true},
+		{"ready", waiting, false},
+		{"running", running, nil},
+	} {
+		row := jsonRow(t, got, test.group, test.id)
+		answer, held := row["landed"]
+		if !held || answer != test.want {
+			t.Errorf("landed = %#v for ticket %d of %q, want %#v", answer, test.id, test.group, test.want)
 		}
 	}
 }

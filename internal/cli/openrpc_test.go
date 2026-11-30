@@ -1280,6 +1280,11 @@ func TestRPCDiscoverInboxResultContract(t *testing.T) {
 			row["merges_cleanly"] = "false"
 			result["queued"] = []any{row}
 		}},
+		{"missing landed", func(result map[string]any) {
+			row := maps.Clone(queued)
+			delete(row, "landed")
+			result["queued"] = []any{row}
+		}},
 		{"missing dependencies", func(result map[string]any) {
 			row := maps.Clone(queued)
 			delete(row, "depends_on")
