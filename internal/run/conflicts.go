@@ -161,22 +161,13 @@ func LandedAnswers(s *store.Store) (map[int64]*bool, error) {
 }
 
 // LandedAnswer is LandedAnswers for one ticket. It answers nil for a ticket
-// that is not ready or holds no commit.
+// that is not ready or holds no commit, and it answers for an archived project.
 func LandedAnswer(s *store.Store, id int64) (*bool, error) {
-	ready, err := s.ReadyMerges()
-	if err != nil {
+	own, err := s.ReadyMerge(id)
+	if err != nil || own == nil {
 		return nil, err
 	}
-	var own []store.ReadyProject
-	for _, p := range ready {
-		for _, t := range p.Tickets {
-			if t.ID == id {
-				p.Tickets = []store.ReadyMerge{t}
-				own = append(own, p)
-			}
-		}
-	}
-	answers, err := answerLanded(s, own)
+	answers, err := answerLanded(s, []store.ReadyProject{*own})
 	if err != nil {
 		return nil, err
 	}

@@ -45,6 +45,16 @@ func (s *Store) ReadyMerges() ([]ReadyProject, error) {
 	return s.readyMerges("AND projects.archived_at IS NULL")
 }
 
+// ReadyMerge returns the ready ticket id that reported a commit, in its project
+// whether or not the project is archived. It is nil for any other ticket.
+func (s *Store) ReadyMerge(id int64) (*ReadyProject, error) {
+	ready, err := s.readyMerges("AND tickets.id = ?", id)
+	if err != nil || len(ready) == 0 {
+		return nil, err
+	}
+	return &ready[0], nil
+}
+
 func (s *Store) readyMerges(filter string, args ...any) ([]ReadyProject, error) {
 	rows, err := s.db.Query(`
 		SELECT projects.id, projects.path, projects.default_branch,
