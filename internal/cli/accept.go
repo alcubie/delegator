@@ -63,14 +63,19 @@ func acceptCommand(dataDir *string, workDir string, cfg *config.Config, commandP
 					return err
 				}
 				var landed *bool
+				var landedFailure error
 				if !force {
-					if landed, err = run.LandedAnswer(s, id); err != nil {
+					if landed, landedFailure, err = run.LandedCheck(s, id); err != nil {
 						return err
 					}
 				}
 				path := run.WorktreePath(*dataDir, id)
 				var worktree run.AcceptanceWorktree
 				err = s.ChangeStatusWithCommit(id, store.Done, func() (string, error) {
+					if landedFailure != nil {
+						return "", fmt.Errorf("could not check whether %s is in %s: %w",
+							ticket.Branch, ticket.Project.DefaultBranch, landedFailure)
+					}
 					if !force && (landed == nil || !*landed) {
 						return "", fmt.Errorf("%w: %s is not in %s; use dg accept --force to accept it anyway",
 							project.ErrBranchNotMerged, ticket.Branch, ticket.Project.DefaultBranch)

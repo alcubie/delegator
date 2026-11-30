@@ -106,7 +106,7 @@ func answerMerges(s *store.Store) ([]mergeAnswer, error) {
 		return nil, err
 	}
 
-	landed, err := answerLanded(s, ready)
+	landed, _, err := answerLanded(s, ready)
 	if err != nil {
 		return nil, err
 	}
@@ -157,34 +157,45 @@ func LandedAnswers(s *store.Store) (map[int64]*bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	return answerLanded(s, ready)
+	answers, _, err := answerLanded(s, ready)
+	return answers, err
 }
 
 // LandedAnswer is LandedAnswers for one ticket. It answers nil for a ticket
 // that is not ready or holds no commit, and it answers for an archived project.
 func LandedAnswer(s *store.Store, id int64) (*bool, error) {
-	own, err := s.ReadyMerge(id)
-	if err != nil || own == nil {
-		return nil, err
-	}
-	answers, err := answerLanded(s, []store.ReadyProject{*own})
-	if err != nil {
-		return nil, err
-	}
-	return answers[id], nil
+	landed, _, err := LandedCheck(s, id)
+	return landed, err
 }
 
-func answerLanded(s *store.Store, ready []store.ReadyProject) (map[int64]*bool, error) {
+// LandedCheck is LandedAnswer with the Git failure beside a nil answer. The
+// failure is nil when the answer is nil for another reason.
+func LandedCheck(s *store.Store, id int64) (landed *bool, failure error, err error) {
+	own, err := s.ReadyMerge(id)
+	if err != nil || own == nil {
+		return nil, nil, err
+	}
+	answers, failures, err := answerLanded(s, []store.ReadyProject{*own})
+	if err != nil {
+		return nil, nil, err
+	}
+	return answers[id], failures[id], nil
+}
+
+func answerLanded(s *store.Store, ready []store.ReadyProject) (map[int64]*bool, map[int64]error, error) {
 	answers := map[int64]*bool{}
+	failures := map[int64]error{}
 	for _, p := range ready {
 		base, baseErr := project.ResolveCommit(p.Project.Path, p.Project.DefaultBranch)
 		for _, t := range p.Tickets {
 			answers[t.ID] = nil
 			if baseErr != nil {
+				failures[t.ID] = baseErr
 				continue
 			}
 			tip, err := project.TicketTip(p.Project.Path, t.Branch, t.Commit)
 			if err != nil {
+				failures[t.ID] = err
 				continue
 			}
 			yes, no := true, false
@@ -198,6 +209,7 @@ func answerLanded(s *store.Store, ready []store.ReadyProject) (map[int64]*bool, 
 			}
 			landed, err := project.Landed(p.Project.Path, tip, base)
 			if err != nil {
+				failures[t.ID] = err
 				continue
 			}
 			if landed {
@@ -208,9 +220,9 @@ func answerLanded(s *store.Store, ready []store.ReadyProject) (map[int64]*bool, 
 				answers[t.ID] = &no
 			}
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 		}
 	}
-	return answers, nil
+	return answers, failures, nil
 }
