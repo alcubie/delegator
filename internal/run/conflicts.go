@@ -77,9 +77,10 @@ func Conflicting(s *store.Store) ([]int64, error) {
 // stored verdict keeps the check of a ticket to one for each move of that
 // branch.
 //
-// A Git failure answers nil for the tickets it affects and stores nothing for
-// them: a repository the person moved or removed must not break every dg
-// command.
+// A ticket that landed answers nil, whatever the default branch did to its
+// lines: nothing is left to merge. A Git failure answers nil for the tickets it
+// affects and stores nothing for them: a repository the person moved or
+// removed must not break every dg command.
 func MergeAnswers(s *store.Store) (map[int64]*bool, error) {
 	list, err := answerMerges(s)
 	if err != nil {
@@ -105,10 +106,19 @@ func answerMerges(s *store.Store) ([]mergeAnswer, error) {
 		return nil, err
 	}
 
+	landed, err := answerLanded(s, ready)
+	if err != nil {
+		return nil, err
+	}
+
 	var answers []mergeAnswer
 	for _, p := range ready {
 		base, err := project.ResolveCommit(p.Project.Path, p.Project.DefaultBranch)
 		for _, t := range p.Tickets {
+			if l := landed[t.ID]; l != nil && *l {
+				answers = append(answers, mergeAnswer{id: t.ID})
+				continue
+			}
 			if err != nil {
 				answers = append(answers, mergeAnswer{id: t.ID})
 				continue
