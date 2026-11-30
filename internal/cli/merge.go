@@ -55,6 +55,32 @@ func mergeTicket(s *store.Store, ticket store.Ticket) error {
 	return withMergeAdvice(project.Merge(ticket.Project.Path, ticket.Branch, ticket.Project.DefaultBranch), ticket)
 }
 
+// mergeRefusal returns why a ticket can't merge, whatever the state of the
+// project checkout, or nil. The merge action of ticket.show asks it, and dg
+// ticket merge enforces the same rule: mergeStateRefusal, then project.Merge.
+func mergeRefusal(s *store.Store, ticket store.Ticket) error {
+	if err := mergeStateRefusal(s, ticket); err != nil {
+		return err
+	}
+	path, branch, into := ticket.Project.Path, ticket.Branch, ticket.Project.DefaultBranch
+	return withMergeAdvice(project.CheckMergeable(path, branch, into), ticket)
+}
+
+// mergeAction is the merge entry of the actions of ticket.show. It applies to
+// a ready ticket with a commit, and mergeRefusal gives the reason it isn't
+// available.
+func mergeAction(s *store.Store, ticket store.Ticket) actionJSON {
+	applicable := ticket.Status == store.Ready && ticket.Commit != ""
+	refusal := mergeRefusal(s, ticket)
+	if !applicable && refusal == nil {
+		refusal = errors.New("the ticket has no commit to merge")
+	}
+	if refusal != nil {
+		return actionJSON{Applicable: applicable, Reason: nullable(refusal.Error())}
+	}
+	return actionJSON{Applicable: true, Available: true}
+}
+
 func mergeStateRefusal(s *store.Store, ticket store.Ticket) error {
 	branch, into := ticket.Branch, ticket.Project.DefaultBranch
 	if ticket.Status != store.Ready {

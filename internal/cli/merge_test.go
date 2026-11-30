@@ -28,6 +28,15 @@ func merge(t *testing.T, dataDir, repo string, id int64) error {
 	return err
 }
 
+func mergeActionReason(t *testing.T, dataDir, repo string, id int64, applicable bool) string {
+	t.Helper()
+	action := actionIn(t, dataDir, repo, id, "merge")
+	if action["applicable"] != applicable {
+		t.Errorf("actions.merge.applicable = %#v, want %v", action["applicable"], applicable)
+	}
+	return refusalIn(t, dataDir, repo, id, "merge")
+}
+
 func TestMergeMergesTheBranchAndLeavesTheTicketReady(t *testing.T) {
 	dataDir, id, repo, _ := mergeReady(t)
 	ticket := testfix.ReadTicket(t, dataDir, id)
@@ -157,4 +166,76 @@ func TestMergeIsAnRPCMethod(t *testing.T) {
 	if response["error"] != nil || result["id"] != float64(id) {
 		t.Errorf("response = %#v, want the ticket id", response)
 	}
+}
+
+func TestShowReportsMergeAvailableForAReadyTicket(t *testing.T) {
+	dataDir, id, repo, _ := mergeReady(t)
+
+	assertAvailable(t, dataDir, repo, id, "merge")
+}
+
+func TestShowReportsMergeInapplicableForATicketThatIsNotReady(t *testing.T) {
+	testfix.UseGitIdentity(t)
+	dataDir := t.TempDir()
+	_, id, repo := queuedTicket(t, dataDir)
+
+	reason := mergeActionReason(t, dataDir, repo, id, false)
+	if !strings.Contains(reason, errNotReady.Error()) {
+		t.Errorf("reason = %q, want errNotReady", reason)
+	}
+}
+
+func TestShowReportsMergeUnavailableForATicketThatLanded(t *testing.T) {
+	dataDir, id, repo, _ := mergeReady(t)
+	if err := merge(t, dataDir, repo, id); err != nil {
+		t.Fatal(err)
+	}
+
+	reason := mergeActionReason(t, dataDir, repo, id, true)
+	if !strings.Contains(reason, errAlreadyLanded.Error()) {
+		t.Errorf("reason = %q, want errAlreadyLanded", reason)
+	}
+}
+
+func TestShowReportsMergeUnavailableWhenTheBranchIsGone(t *testing.T) {
+	dataDir, id, repo, _ := mergeReady(t)
+	ticket := testfix.ReadTicket(t, dataDir, id)
+	testfix.GitIn(t, repo, "worktree", "remove", "--force", filepath.Join(dataDir, "worktrees", fmt.Sprint(id)))
+	testfix.GitIn(t, repo, "branch", "-D", ticket.Branch)
+
+	reason := mergeActionReason(t, dataDir, repo, id, true)
+	if !strings.Contains(reason, project.ErrBranchMissing.Error()) {
+		t.Errorf("reason = %q, want ErrBranchMissing", reason)
+	}
+}
+
+func TestShowReportsMergeUnavailableOnAConflict(t *testing.T) {
+	dataDir, id, repo, _ := mergeReady(t)
+	testfix.CommitFileIn(t, repo, ticketWorkFile, "another change\n", "conflicting work")
+
+	reason := mergeActionReason(t, dataDir, repo, id, true)
+	if !strings.Contains(reason, project.ErrMergeConflict.Error()) {
+		t.Errorf("reason = %q, want ErrMergeConflict", reason)
+	}
+}
+
+func TestShowChecksTheTipOfTheBranchForMerge(t *testing.T) {
+	dataDir, id, repo, _ := mergeReady(t)
+	testfix.CommitFileIn(t, repo, "later.txt", "trunk\n", "trunk work")
+	testfix.CommitFileIn(t, filepath.Join(dataDir, "worktrees", fmt.Sprint(id)), "later.txt", "branch\n", "later work")
+
+	if got := mergeAnswerIn(t, dataDir, repo, id); got != true {
+		t.Errorf("merges_cleanly = %#v, want true for the recorded commit", got)
+	}
+	reason := mergeActionReason(t, dataDir, repo, id, true)
+	if !strings.Contains(reason, project.ErrMergeConflict.Error()) {
+		t.Errorf("reason = %q, want ErrMergeConflict for the tip", reason)
+	}
+}
+
+func TestShowLeavesTheStateOfTheCheckoutOutOfMerge(t *testing.T) {
+	dataDir, id, repo, _ := mergeReady(t)
+	testfix.GitIn(t, repo, "switch", "-q", "-c", "elsewhere")
+
+	assertAvailable(t, dataDir, repo, id, "merge")
 }

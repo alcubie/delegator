@@ -386,9 +386,10 @@ func showResultSchema() map[string]any {
 					"chat":    action,
 					"diff":    action,
 					"edit":    action,
+					"merge":   action,
 					"restart": action,
 				},
-				"required":             []string{"accept", "cancel", "chat", "diff", "edit", "restart"},
+				"required":             []string{"accept", "cancel", "chat", "diff", "edit", "merge", "restart"},
 				"additionalProperties": true,
 			},
 		},
@@ -539,6 +540,7 @@ func showTicket(s *store.Store, id int64) (ticketJSON, error) {
 		"chat":    {Applicable: chatApplicable(ticket), Available: canChat, Reason: nullable(chatReason)},
 		"diff":    {Applicable: diffApplicable(ticket), Available: canDiff, Reason: nullable(diffReason)},
 		"edit":    {Applicable: editApplicable(ticket), Available: canEdit, Reason: nullable(editReason)},
+		"merge":   mergeAction(s, ticket),
 		"restart": actionValue(restartAvailable(ticket)),
 	}
 
