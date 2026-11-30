@@ -221,7 +221,7 @@ func restartErrorIn(t *testing.T, dataDir, workDir string, id int64) string {
 var jsonFields = []string{
 	"id", "title", "status", "project", "ticket", "worktree",
 	"branch", "session", "commit", "base", "created", "accepted", "prose",
-	"depends_on", "blocks", "merges_cleanly", "actions",
+	"depends_on", "blocks", "merges_cleanly", "landed", "actions",
 }
 
 // mergeAnswerIn reads the merge answer of the show result, which is a boolean
@@ -792,6 +792,57 @@ func TestRunShowJSONReportsNoBaseForATicketWithoutOne(t *testing.T) {
 	got, held := showJSON(t, dataDir, repo, fmt.Sprint(id))["base"]
 	if !held || got != nil {
 		t.Errorf("base = %#v (held %v), want null", got, held)
+	}
+}
+
+func TestWriteTicketGivesLandedOnlyForALandedTicket(t *testing.T) {
+	landed := true
+	notLanded := false
+	for _, tc := range []struct {
+		name   string
+		answer *bool
+		want   bool
+	}{{"landed", &landed, true}, {"not landed", &notLanded, false}, {"unknown", nil, false}} {
+		var out bytes.Buffer
+		writeTicket(&out, shown{Ticket: store.Ticket{
+			ID: 4, Project: store.Project{Path: t.TempDir(), DefaultBranch: "main"}, Title: "a title",
+			Status: store.Ready,
+		}, ProseFile: proseFile(t.TempDir(), 4), Landed: tc.answer}, time.Now())
+
+		if got := strings.Contains(out.String(), "landed      in main"); got != tc.want {
+			t.Errorf("%s: row present = %v, want %v; output %q", tc.name, got, tc.want, out.String())
+		}
+	}
+}
+
+func TestRunShowJSONReportsWhetherAReadyTicketLanded(t *testing.T) {
+	dataDir := t.TempDir()
+	repo := testfix.Repo(t, repoBranch)
+	s := testfix.OpenStore(t, dataDir)
+	id := readyChangeIn(t, s, dataDir, repo, "the ticket that lands")
+
+	if got := showJSON(t, dataDir, repo, fmt.Sprint(id))["landed"]; got != false {
+		t.Errorf("landed before the merge = %#v, want false", got)
+	}
+	ticket, err := s.Ticket(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	testfix.GitIn(t, repo, "merge", "--no-ff", "-m", "merge the ticket", ticket.Branch)
+	if got := showJSON(t, dataDir, repo, fmt.Sprint(id))["landed"]; got != true {
+		t.Errorf("landed after the merge = %#v, want true", got)
+	}
+}
+
+func TestRunShowJSONReportsNoLandedAnswerForATicketThatIsNotReady(t *testing.T) {
+	dataDir := t.TempDir()
+	repo := testfix.Repo(t, repoBranch)
+	s := testfix.OpenStore(t, dataDir)
+	id := queuedIn(t, s, repo, "the queued ticket")
+
+	got, held := showJSON(t, dataDir, repo, fmt.Sprint(id))["landed"]
+	if !held || got != nil {
+		t.Errorf("landed = %#v (held %v), want null", got, held)
 	}
 }
 

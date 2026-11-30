@@ -148,6 +148,7 @@ type shown struct {
 	Agent         string
 	Actions       map[string]actionJSON
 	MergesCleanly *bool
+	Landed        *bool
 }
 
 // writeHeading writes the title and the status, the time below the status, and
@@ -197,6 +198,9 @@ func writeFields(out io.Writer, s shown) {
 	}
 	if s.MergesCleanly != nil && !*s.MergesCleanly {
 		writeField(out, "merge", "conflicts with "+s.Project.DefaultBranch)
+	}
+	if s.Landed != nil && *s.Landed {
+		writeField(out, "landed", "in "+s.Project.DefaultBranch)
 	}
 	if s.Session != "" {
 		writeField(out, "session", s.Session)
@@ -253,6 +257,7 @@ type ticketJSON struct {
 	DependsOn     []int64               `json:"depends_on"`
 	Blocks        []int64               `json:"blocks"`
 	MergesCleanly *bool                 `json:"merges_cleanly"`
+	Landed        *bool                 `json:"landed"`
 	Actions       map[string]actionJSON `json:"actions"`
 
 	shown shown
@@ -359,6 +364,10 @@ func showResultSchema() map[string]any {
 				"items": map[string]any{"type": "integer", "minimum": 1},
 			},
 			"merges_cleanly": mergesCleanlySchema(),
+			"landed": map[string]any{
+				"type":        []string{"boolean", "null"},
+				"description": "Whether the work of a ready ticket is in the default branch of its project, or null for a ticket that isn't ready, holds no commit, or when Git fails.",
+			},
 			"actions": map[string]any{
 				"type": "object",
 				"description": "Whether the ticket's commands can run on it, keyed by the " +
@@ -378,7 +387,7 @@ func showResultSchema() map[string]any {
 		"required": []string{
 			"id", "title", "status", "project", "ticket", "worktree",
 			"branch", "session", "commit", "base", "created", "accepted", "prose",
-			"depends_on", "blocks", "merges_cleanly", "actions",
+			"depends_on", "blocks", "merges_cleanly", "landed", "actions",
 		},
 		"additionalProperties": true,
 	}
@@ -420,6 +429,7 @@ func ticketValue(s shown) ticketJSON {
 		DependsOn:     append([]int64{}, s.DependsOn...),
 		Blocks:        append([]int64{}, s.Blocks...),
 		MergesCleanly: s.MergesCleanly,
+		Landed:        s.Landed,
 		Actions:       s.Actions,
 		shown:         s,
 	}
@@ -525,6 +535,11 @@ func showTicket(s *store.Store, id int64) (ticketJSON, error) {
 	}
 
 	t.MergesCleanly, err = mergesCleanly(ticket)
+	if err != nil {
+		return ticketJSON{}, err
+	}
+
+	t.Landed, err = run.LandedAnswer(s, id)
 	if err != nil {
 		return ticketJSON{}, err
 	}
