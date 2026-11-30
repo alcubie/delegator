@@ -128,6 +128,27 @@ func TestAcceptClosesALandedTicketWhoseLocalBranchIsGone(t *testing.T) {
 	}
 }
 
+func TestAcceptReportsAFailedLandedCheckAsAGitFailure(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo := readyTicket(t, dataDir)
+	commitReadyWork(t, s, dataDir, ticketID)
+	moved := repo + ".moved"
+	if err := os.Rename(repo, moved); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := runIn(t, dataDir, t.TempDir(), "accept", fmt.Sprint(ticketID))
+	if err == nil || errors.Is(err, project.ErrBranchNotMerged) {
+		t.Fatalf("err = %v, want a Git failure", err)
+	}
+	if !strings.Contains(err.Error(), "could not check") {
+		t.Errorf("err = %q, want the failed check", err)
+	}
+	if got := testfix.ReadTicket(t, dataDir, ticketID).Status; got != store.Ready {
+		t.Errorf("status = %q, want %q", got, store.Ready)
+	}
+}
+
 // A ready report is not enough for closure: the person must first put the
 // branch into the project's HEAD. A refusal leaves both durable state and the
 // worktree available for the next review.
