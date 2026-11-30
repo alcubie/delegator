@@ -49,7 +49,10 @@ func (c *client) WriteTextFile(_ context.Context, p acp.WriteTextFileRequest) (a
 // RequestPermission applies the policy, preferring a one-time option over a
 // persistent option, and emits the decision. If no offered option matches, it
 // returns cancelled without emitting a decision.
-func (c *client) RequestPermission(ctx context.Context, p acp.RequestPermissionRequest) (acp.RequestPermissionResponse, error) {
+func (c *client) RequestPermission(
+	ctx context.Context,
+	p acp.RequestPermissionRequest,
+) (acp.RequestPermissionResponse, error) {
 	kind, title := acp.ToolKindOther, ""
 	if p.ToolCall.Kind != nil {
 		kind = *p.ToolCall.Kind
@@ -174,7 +177,10 @@ func (c *client) TerminalOutput(context.Context, acp.TerminalOutputRequest) (acp
 	return acp.TerminalOutputResponse{}, errNoTerminal
 }
 
-func (c *client) WaitForTerminalExit(context.Context, acp.WaitForTerminalExitRequest) (acp.WaitForTerminalExitResponse, error) {
+func (c *client) WaitForTerminalExit(
+	context.Context,
+	acp.WaitForTerminalExitRequest,
+) (acp.WaitForTerminalExitResponse, error) {
 	return acp.WaitForTerminalExitResponse{}, errNoTerminal
 }
 

@@ -104,7 +104,8 @@ func TestStartMakesTheWorktreeAndClaimsTheTicket(t *testing.T) {
 	if got := testfix.GitOut(t, worktree, "rev-parse", "--abbrev-ref", "HEAD"); got != want {
 		t.Errorf("the worktree is on %q, want %q", got, want)
 	}
-	if got, base := testfix.GitOut(t, worktree, "rev-parse", "HEAD"), testfix.GitOut(t, ticket.Project.Path, "rev-parse", "main"); got != base {
+	if got, base := testfix.GitOut(t, worktree, "rev-parse", "HEAD"),
+		testfix.GitOut(t, ticket.Project.Path, "rev-parse", "main"); got != base {
 		t.Errorf("the worktree starts at %s, want main at %s", got, base)
 	}
 }
@@ -287,7 +288,8 @@ func TestPromptNamesBothCommands(t *testing.T) {
 		}
 	}
 	if got, want := strings.Count(got, "--data-dir "+strconv.Quote(dataDir)), 4; got != want {
-		t.Errorf("the prompt names the selected data directory %d times, want %d:\n%s", got, want, prompt(42, dataDir, cacheDir, "main"))
+		t.Errorf("the prompt names the selected data directory %d times, want %d:\n%s", got, want,
+			prompt(42, dataDir, cacheDir, "main"))
 	}
 }
 

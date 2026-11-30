@@ -211,7 +211,8 @@ func TestNextStartsOneSupervisorForAProjectWithOnePlace(t *testing.T) {
 	dataDir, _ := queueOf(t, 2)
 	launch, record := testfix.RecordingLaunch(t)
 
-	if err := Next(testfix.OpenStore(t, dataDir), config.Config{Runs: 4, MaxRunsPerProject: 1}, "test", launch); err != nil {
+	if err := Next(testfix.OpenStore(t, dataDir), config.Config{Runs: 4, MaxRunsPerProject: 1}, "test",
+		launch); err != nil {
 		t.Fatal(err)
 	}
 
@@ -222,7 +223,8 @@ func TestNextStartsOneSupervisorForEachProjectWithAPlace(t *testing.T) {
 	dataDir := twoProjectQueue(t)
 	launch, record := testfix.RecordingLaunch(t)
 
-	if err := Next(testfix.OpenStore(t, dataDir), config.Config{Runs: 4, MaxRunsPerProject: 1}, "test", launch); err != nil {
+	if err := Next(testfix.OpenStore(t, dataDir), config.Config{Runs: 4, MaxRunsPerProject: 1}, "test",
+		launch); err != nil {
 		t.Fatal(err)
 	}
 

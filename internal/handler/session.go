@@ -82,7 +82,15 @@ const eventRoom = 64
 // file access, without terminal support. The agent's diagnostics and the
 // connection's own both go to stderr. It returns a process without a session;
 // on failure it terminates the process.
-func open(ctx context.Context, name string, argv []string, policy Policy, cwd string, options SessionOptions, stderr io.Writer) (*Session, error) {
+func open(
+	ctx context.Context,
+	name string,
+	argv []string,
+	policy Policy,
+	cwd string,
+	options SessionOptions,
+	stderr io.Writer,
+) (*Session, error) {
 	if len(argv) == 0 {
 		return nil, fmt.Errorf("agent %q has no command", name)
 	}
@@ -121,7 +129,15 @@ func open(ctx context.Context, name string, argv []string, policy Policy, cwd st
 
 // Start launches the agent in cwd and opens a new session with no MCP
 // servers. Any failure terminates the process.
-func Start(ctx context.Context, name string, argv []string, policy Policy, cwd string, options SessionOptions, stderr io.Writer) (*Session, error) {
+func Start(
+	ctx context.Context,
+	name string,
+	argv []string,
+	policy Policy,
+	cwd string,
+	options SessionOptions,
+	stderr io.Writer,
+) (*Session, error) {
 	s, configOptions, err := newSession(ctx, name, argv, policy, cwd, options, stderr)
 	if err != nil {
 		return nil, err
@@ -135,7 +151,15 @@ func Start(ctx context.Context, name string, argv []string, policy Policy, cwd s
 
 // newSession launches the agent in cwd and opens a session, returning it with
 // the config options the agent advertised. Failure terminates the process.
-func newSession(ctx context.Context, name string, argv []string, policy Policy, cwd string, options SessionOptions, stderr io.Writer) (*Session, []acp.SessionConfigOption, error) {
+func newSession(
+	ctx context.Context,
+	name string,
+	argv []string,
+	policy Policy,
+	cwd string,
+	options SessionOptions,
+	stderr io.Writer,
+) (*Session, []acp.SessionConfigOption, error) {
 	s, err := open(ctx, name, argv, policy, cwd, options, stderr)
 	if err != nil {
 		return nil, nil, err
@@ -158,7 +182,15 @@ func newSession(ctx context.Context, name string, argv []string, policy Policy, 
 //
 // Agents without load support and unknown session IDs return errors. Any
 // failure terminates the process.
-func Load(ctx context.Context, name string, argv []string, policy Policy, cwd, id string, options SessionOptions, stderr io.Writer) (*Session, error) {
+func Load(
+	ctx context.Context,
+	name string,
+	argv []string,
+	policy Policy,
+	cwd, id string,
+	options SessionOptions,
+	stderr io.Writer,
+) (*Session, error) {
 	s, err := open(ctx, name, argv, policy, cwd, options, stderr)
 	if err != nil {
 		return nil, err

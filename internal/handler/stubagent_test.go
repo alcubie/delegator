@@ -355,7 +355,10 @@ func (a *stubAgent) ListSessions(context.Context, acp.ListSessionsRequest) (acp.
 func (a *stubAgent) ResumeSession(context.Context, acp.ResumeSessionRequest) (acp.ResumeSessionResponse, error) {
 	return acp.ResumeSessionResponse{}, nil
 }
-func (a *stubAgent) SetSessionConfigOption(_ context.Context, p acp.SetSessionConfigOptionRequest) (acp.SetSessionConfigOptionResponse, error) {
+func (a *stubAgent) SetSessionConfigOption(
+	_ context.Context,
+	p acp.SetSessionConfigOptionRequest,
+) (acp.SetSessionConfigOptionResponse, error) {
 	a.modelRequests = append(a.modelRequests, p)
 	if err := a.write(); err != nil {
 		return acp.SetSessionConfigOptionResponse{}, err
@@ -371,16 +374,25 @@ func (a *stubAgent) SetSessionConfigOption(_ context.Context, p acp.SetSessionCo
 }
 
 func (a *stubAgent) modelOptions() []acp.SessionConfigOption {
-	if a.options != "model-flat" && a.options != "model-grouped" && a.options != "model-no-category" && a.options != "model-rejected" && a.options != "model-unconfirmed" {
+	if a.options != "model-flat" && a.options != "model-grouped" && a.options != "model-no-category" &&
+		a.options != "model-rejected" && a.options != "model-unconfirmed" {
 		return nil
 	}
-	values := acp.SessionConfigSelectOptionsUngrouped{{Value: "model-v1", Name: "First"}, {Value: "model-v2", Name: "Second"}}
-	option := &acp.SessionConfigOptionSelect{Id: "agent-model", Name: "Model", Type: "select", Category: acp.Ptr(acp.SessionConfigOptionCategoryModel), CurrentValue: "model-v1", Options: acp.SessionConfigSelectOptions{Ungrouped: &values}}
+	values := acp.SessionConfigSelectOptionsUngrouped{
+		{Value: "model-v1", Name: "First"}, {Value: "model-v2", Name: "Second"},
+	}
+	option := &acp.SessionConfigOptionSelect{
+		Id: "agent-model", Name: "Model", Type: "select",
+		Category: acp.Ptr(acp.SessionConfigOptionCategoryModel), CurrentValue: "model-v1",
+		Options: acp.SessionConfigSelectOptions{Ungrouped: &values},
+	}
 	if a.options == "model-no-category" {
 		option.Id, option.Category = "model", nil
 	}
 	if a.options == "model-grouped" {
-		option.Options = acp.SessionConfigSelectOptions{Grouped: acp.Ptr(acp.SessionConfigSelectOptionsGrouped{{Group: "models", Name: "Models", Options: values}})}
+		option.Options = acp.SessionConfigSelectOptions{Grouped: acp.Ptr(acp.SessionConfigSelectOptionsGrouped{
+			{Group: "models", Name: "Models", Options: values},
+		})}
 	}
 	return []acp.SessionConfigOption{{Select: option}}
 }

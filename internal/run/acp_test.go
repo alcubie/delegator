@@ -160,8 +160,9 @@ func TestTheACPRunnerStoresTheAggregateUsageTheAgentReported(t *testing.T) {
 		want    store.AggregateUsage
 	}{
 		{
-			name:    "every category",
-			report:  `{"inputTokens":11,"cachedWriteTokens":2,"cachedReadTokens":3,"outputTokens":5,"thoughtTokens":4,"totalTokens":21}`,
+			name: "every category",
+			report: `{"inputTokens":11,"cachedWriteTokens":2,"cachedReadTokens":3,"outputTokens":5,` +
+				`"thoughtTokens":4,"totalTokens":21}`,
 			present: true,
 			want: store.AggregateUsage{
 				InputTokens:       runUsageInt(11),
@@ -173,8 +174,9 @@ func TestTheACPRunnerStoresTheAggregateUsageTheAgentReported(t *testing.T) {
 			},
 		},
 		{
-			name:    "cache write omitted",
-			report:  `{"inputTokens":11,"cachedReadTokens":3,"outputTokens":5,"thoughtTokens":4,"totalTokens":19}`,
+			name: "cache write omitted",
+			report: `{"inputTokens":11,"cachedReadTokens":3,"outputTokens":5,` +
+				`"thoughtTokens":4,"totalTokens":19}`,
 			present: true,
 			want: store.AggregateUsage{
 				InputTokens:      runUsageInt(11),
@@ -185,8 +187,9 @@ func TestTheACPRunnerStoresTheAggregateUsageTheAgentReported(t *testing.T) {
 			},
 		},
 		{
-			name:    "cache read omitted",
-			report:  `{"inputTokens":11,"cachedWriteTokens":2,"outputTokens":5,"thoughtTokens":4,"totalTokens":18}`,
+			name: "cache read omitted",
+			report: `{"inputTokens":11,"cachedWriteTokens":2,"outputTokens":5,` +
+				`"thoughtTokens":4,"totalTokens":18}`,
 			present: true,
 			want: store.AggregateUsage{
 				InputTokens:       runUsageInt(11),
@@ -209,8 +212,9 @@ func TestTheACPRunnerStoresTheAggregateUsageTheAgentReported(t *testing.T) {
 			},
 		},
 		{
-			name:    "reported zeroes",
-			report:  `{"inputTokens":0,"cachedWriteTokens":0,"cachedReadTokens":0,"outputTokens":0,"thoughtTokens":0,"totalTokens":0}`,
+			name: "reported zeroes",
+			report: `{"inputTokens":0,"cachedWriteTokens":0,"cachedReadTokens":0,"outputTokens":0,` +
+				`"thoughtTokens":0,"totalTokens":0}`,
 			present: true,
 			want: store.AggregateUsage{
 				InputTokens:       runUsageInt(0),
@@ -462,7 +466,8 @@ func TestRestartRecordsOverriddenModelBeforeSessionSetup(t *testing.T) {
 		t.Fatal("expected session setup to fail")
 	}
 	second, err := s.Run(id)
-	if err != nil || second.ID == first.ID || !second.ModelID.Valid || second.ModelID == first.ModelID || second.Model != "model-v2" {
+	if err != nil || second.ID == first.ID || !second.ModelID.Valid || second.ModelID == first.ModelID ||
+		second.Model != "model-v2" {
 		t.Fatalf("failed restart model = %+v, %v", second, err)
 	}
 }
