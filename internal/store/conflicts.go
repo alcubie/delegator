@@ -42,6 +42,20 @@ type ReadyProject struct {
 // The groups come in the order of the project path and the tickets of a group
 // in the order of their id.
 func (s *Store) ReadyMerges() ([]ReadyProject, error) {
+	return s.readyMerges("AND projects.archived_at IS NULL")
+}
+
+// ReadyMerge returns the ready ticket id that reported a commit, in its project
+// whether or not the project is archived. It is nil for any other ticket.
+func (s *Store) ReadyMerge(id int64) (*ReadyProject, error) {
+	ready, err := s.readyMerges("AND tickets.id = ?", id)
+	if err != nil || len(ready) == 0 {
+		return nil, err
+	}
+	return &ready[0], nil
+}
+
+func (s *Store) readyMerges(filter string, args ...any) ([]ReadyProject, error) {
 	rows, err := s.db.Query(`
 		SELECT projects.id, projects.path, projects.default_branch,
 		       COALESCE(projects.name, ''), projects.archived_at,
@@ -55,9 +69,10 @@ func (s *Store) ReadyMerges() ([]ReadyProject, error) {
 		       COALESCE(tickets.not_landed_base, '')
 		FROM tickets
 		JOIN projects ON projects.id = tickets.project_id
-		WHERE tickets.status = ? AND projects.archived_at IS NULL
+		WHERE tickets.status = ?
 		      AND COALESCE(tickets.commit_id, '') <> ''
-		ORDER BY projects.path, tickets.id`, Ready)
+		      `+filter+`
+		ORDER BY projects.path, tickets.id`, append([]any{Ready}, args...)...)
 	if err != nil {
 		return nil, err
 	}

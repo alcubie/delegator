@@ -148,6 +148,25 @@ func TestLandedAnswerChecksOneTicketOnly(t *testing.T) {
 	}
 }
 
+func TestLandedAnswerOfAnArchivedProject(t *testing.T) {
+	s, repo := readyStore(t)
+	id := readyIn(t, s, repo, "the ticket that landed")
+	land(t, repo, id)
+	if _, err := s.ArchiveProject(repo); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := LandedAnswer(s, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	wantAnswer(t, got, true)
+	if answers := landedAnswers(t, s); len(answers) != 0 {
+		t.Errorf("LandedAnswers = %v, want none for an archived project", answers)
+	}
+}
+
 func TestFinishClearsTheLandedAnswer(t *testing.T) {
 	s, repo := readyStore(t)
 	id := readyIn(t, s, repo, "the ticket that landed")
