@@ -142,7 +142,7 @@ func TestATurnTheCallerAbandonedLeavesNothingForTheNextOne(t *testing.T) {
 }
 
 func TestASessionTakesAPromptAfterACallerStoppedReading(t *testing.T) {
-	s := startTurn(t, stubTurnUpdates)
+	s := startTurn(t, stubTurnHangFirst)
 	for range s.Prompt(t.Context(), "the first prompt") {
 		break
 	}

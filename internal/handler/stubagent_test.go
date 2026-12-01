@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 
 	acp "github.com/coder/acp-go-sdk"
@@ -35,6 +36,7 @@ const (
 	stubTurnPermissions = "permissions" // ask for two permissions and end the turn
 	stubTurnUpdates     = "updates"     // send one update of every kind and end the turn
 	stubTurnHang        = "hang"        // send one chunk and wait to be cancelled
+	stubTurnHangFirst   = "hang-first"  // hang on the first prompt, then send updates and end the turn
 	stubTurnError       = "error"       // fail the turn
 )
 
@@ -153,6 +155,7 @@ type stubAgent struct {
 	cwd           string
 	directories   []string
 	decisions     []string
+	prompts       atomic.Int32
 }
 
 var (
@@ -218,6 +221,11 @@ func (a *stubAgent) Prompt(ctx context.Context, p acp.PromptRequest) (acp.Prompt
 		return a.updates(ctx, p)
 	case stubTurnHang:
 		return a.hang(ctx, p)
+	case stubTurnHangFirst:
+		if a.prompts.Add(1) == 1 {
+			return a.hang(ctx, p)
+		}
+		return a.updates(ctx, p)
 	case stubTurnError:
 		return acp.PromptResponse{}, errors.New(stubFailure)
 	}
