@@ -1,12 +1,33 @@
 package store
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
 	"github.com/alcubie/delegator/internal/config"
 )
+
+// dependencyEvents returns the kind and other ticket of each dependency event
+// of a ticket, as "kind:id".
+func dependencyEvents(t *testing.T, s *Store, id int64) []string {
+	t.Helper()
+	events, err := s.Events(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range events {
+		var detail struct{ Ticket int64 }
+		if err := json.Unmarshal(e.Detail, &detail); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, fmt.Sprintf("%s:%d", e.Kind, detail.Ticket))
+	}
+	return got
+}
 
 // mustAddTicket creates a ticket with dependencies and fails on error.
 // Refusal tests call AddTicket directly.
@@ -496,5 +517,75 @@ func TestAddDependenciesRefusesAnIdThatNamesNoTicket(t *testing.T) {
 	}
 	if err := s.AddDependencies(id+1000, id); !errors.Is(err, ErrNoTicket) {
 		t.Errorf("err = %v, want ErrNoTicket", err)
+	}
+}
+
+func TestAddDependenciesRecordsOneEventForEachLink(t *testing.T) {
+	s, ids := threeTickets(t)
+
+	if err := s.AddDependencies(ids[2], ids[0], ids[1]); err != nil {
+		t.Fatal(err)
+	}
+
+	want := []string{
+		fmt.Sprintf("dependency_added:%d", ids[0]),
+		fmt.Sprintf("dependency_added:%d", ids[1]),
+	}
+	if got := dependencyEvents(t, s, ids[2]); !slices.Equal(got, want) {
+		t.Errorf("events = %v, want %v", got, want)
+	}
+}
+
+func TestAddDependenciesRecordsNothingForALinkThatExists(t *testing.T) {
+	s, ids := threeTickets(t)
+	if err := s.AddDependencies(ids[2], ids[0]); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.AddDependencies(ids[2], ids[0]); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := dependencyEvents(t, s, ids[2]); len(got) != 1 {
+		t.Errorf("events = %v, want one", got)
+	}
+}
+
+func TestRemoveDependenciesRecordsOneEvent(t *testing.T) {
+	s, ids := threeTickets(t)
+	if err := s.AddDependencies(ids[2], ids[0], ids[1]); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.RemoveDependencies(ids[2], ids[0]); err != nil {
+		t.Fatal(err)
+	}
+
+	got := dependencyEvents(t, s, ids[2])
+	if want := fmt.Sprintf("dependency_removed:%d", ids[0]); len(got) != 3 || got[2] != want {
+		t.Errorf("events = %v, want a last event %s", got, want)
+	}
+}
+
+func TestRemoveDependenciesOfAMissingLinkRecordsNothing(t *testing.T) {
+	s, ids := threeTickets(t)
+
+	if err := s.RemoveDependencies(ids[2], ids[0]); !errors.Is(err, ErrNoDependency) {
+		t.Fatalf("err = %v, want ErrNoDependency", err)
+	}
+
+	if got := dependencyEvents(t, s, ids[2]); len(got) != 0 {
+		t.Errorf("events = %v, want none", got)
+	}
+}
+
+func TestAddTicketWithDependenciesRecordsNoEvents(t *testing.T) {
+	s, projectID := emptyStore(t)
+	first := mustAddTicket(t, s, projectID, "First")
+
+	second := mustAddTicket(t, s, projectID, "Second", first)
+
+	if got := dependencyEvents(t, s, second); len(got) != 0 {
+		t.Errorf("events = %v, want none", got)
 	}
 }

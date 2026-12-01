@@ -8,7 +8,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 )
+
+type dependencyDetail struct {
+	Ticket int64 `json:"ticket"`
+}
 
 // ErrSelfDependency shows that a ticket was told to depend on itself.
 var ErrSelfDependency = errors.New("a ticket cannot depend on itself")
@@ -36,7 +41,16 @@ func RefuseDependencyChange(t Ticket) error {
 // blocks work until its link is removed.
 func (s *Store) AddDependencies(id int64, dependsOn ...int64) error {
 	return s.changeDependencies(id, func(tx *sql.Tx) error {
-		return addDependencies(tx, id, dependsOn)
+		added, err := addDependencies(tx, id, dependsOn)
+		if err != nil {
+			return err
+		}
+		for _, on := range added {
+			if err := addEvent(tx, id, EventDependencyAdded, dependencyDetail{on}, time.Now()); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 
@@ -57,6 +71,9 @@ func (s *Store) RemoveDependencies(id int64, dependsOn ...int64) error {
 			if gone == 0 {
 				return fmt.Errorf("%w: ticket %d does not depend on ticket %d",
 					ErrNoDependency, id, on)
+			}
+			if err := addEvent(tx, id, EventDependencyRemoved, dependencyDetail{on}, time.Now()); err != nil {
+				return err
 			}
 		}
 		return nil
@@ -104,32 +121,42 @@ func makesRing(q querier, id, dependsOn int64) (bool, error) {
 // addDependencies inserts dependency edges in the caller's transaction. It
 // rejects missing tickets with ErrNoTicket and checks for cycles after each
 // insertion, including links added by this call. Duplicate edges are ignored.
-func addDependencies(tx *sql.Tx, id int64, dependsOn []int64) error {
+// It returns the ids of the links it created.
+func addDependencies(tx *sql.Tx, id int64, dependsOn []int64) ([]int64, error) {
+	var added []int64
 	for _, on := range dependsOn {
 		if on == id {
-			return fmt.Errorf("%w: ticket %d", ErrSelfDependency, id)
+			return nil, fmt.Errorf("%w: ticket %d", ErrSelfDependency, id)
 		}
 		// Check explicitly so ErrNoTicket identifies the missing ID;
 		// a foreign-key error would not.
 		if err := ticketExists(tx, on); err != nil {
-			return err
+			return nil, err
 		}
 		ring, err := makesRing(tx, id, on)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if ring {
-			return fmt.Errorf("%w: ticket %d already depends on ticket %d",
+			return nil, fmt.Errorf("%w: ticket %d already depends on ticket %d",
 				ErrDependencyRing, on, id)
 		}
 		// ON CONFLICT DO NOTHING: one command can name the same id twice.
-		if _, err := tx.Exec(`
+		result, err := tx.Exec(`
 			INSERT INTO ticket_deps (ticket_id, depends_on) VALUES (?, ?)
-			ON CONFLICT DO NOTHING`, id, on); err != nil {
-			return err
+			ON CONFLICT DO NOTHING`, id, on)
+		if err != nil {
+			return nil, err
+		}
+		n, err := result.RowsAffected()
+		if err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			added = append(added, on)
 		}
 	}
-	return nil
+	return added, nil
 }
 
 // Dependencies returns all prerequisite IDs in ascending order, including
