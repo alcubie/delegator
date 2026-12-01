@@ -8,7 +8,10 @@ import (
 	"time"
 )
 
-const EventMerge = "merge"
+const (
+	EventMerge        = "merge"
+	EventForcedAccept = "forced_accept"
+)
 
 // Event is one row of ticket_events. Detail is a JSON object whose keys
 // depend on Kind.

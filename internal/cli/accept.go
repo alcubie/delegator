@@ -71,7 +71,11 @@ func acceptCommand(dataDir *string, workDir string, cfg *config.Config, commandP
 				}
 				path := run.WorktreePath(*dataDir, id)
 				var worktree run.AcceptanceWorktree
-				err = s.ChangeStatusWithCommit(id, store.Done, func() (string, error) {
+				event := ""
+				if force {
+					event = store.EventForcedAccept
+				}
+				err = s.ChangeStatusWithCommit(id, store.Done, event, func() (string, error) {
 					if landedFailure != nil {
 						return "", fmt.Errorf("could not check whether %s is in %s: %w",
 							ticket.Branch, ticket.Project.DefaultBranch, landedFailure)
