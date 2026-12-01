@@ -209,6 +209,11 @@ lint:
 # lll exits 0 on a long line, so the recipe fails on its output.
 [script("sh")]
 linelength:
+    set -eu
+    command -v lll >/dev/null || {
+        echo "lll not found: go install github.com/walle/lll/cmd/lll@v1.0.1" >&2
+        exit 1
+    }
     long=$(git ls-files '*.go' | lll --files --maxlength 120)
     if [ -n "$long" ]; then
         echo "$long"; exit 1
