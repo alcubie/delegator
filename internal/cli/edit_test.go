@@ -613,3 +613,18 @@ func TestEditATicketThatIsNotInTheQueueIsRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestEditOfOnlyTheProseRecordsNoRename(t *testing.T) {
+	dataDir := t.TempDir()
+	id, repo := editedTicket(t, dataDir, "Remove staging infrastructure", "Remove the staging app.\n")
+	editorRefused(t)
+
+	if _, err := editIn(t, dataDir, repo, id, "--body", "Other prose.\n"); err != nil {
+		t.Fatal(err)
+	}
+
+	s := testfix.OpenStore(t, dataDir)
+	if got, err := s.Events(id); err != nil || len(got) != 0 {
+		t.Errorf("events = %v, %v, want none", got, err)
+	}
+}

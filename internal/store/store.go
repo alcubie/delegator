@@ -1713,20 +1713,33 @@ func (s *Store) ChangeStatusWithCommit(
 }
 
 // SetTitle updates the ticket title, which is stored separately from its
-// description.
+// description, and records a rename event when the title changes.
 func (s *Store) SetTitle(id int64, title string) error {
-	result, err := s.db.Exec("UPDATE tickets SET title = ? WHERE id = ?", title, id)
+	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
-	n, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
+	defer tx.Rollback()
+
+	var old string
+	err = tx.QueryRow("SELECT title FROM tickets WHERE id = ?", id).Scan(&old)
+	if errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("%w: %d", ErrNoTicket, id)
 	}
-	return nil
+	if err != nil {
+		return err
+	}
+	if old == title {
+		return nil
+	}
+	if _, err := tx.Exec("UPDATE tickets SET title = ? WHERE id = ?", title, id); err != nil {
+		return err
+	}
+	detail := map[string]string{"from": old, "to": title}
+	if err := addEvent(tx, id, EventRename, detail, time.Now()); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // IsQueueRunning reports whether the queue may start new tickets.
