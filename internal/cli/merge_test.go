@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -238,4 +239,41 @@ func TestShowLeavesTheStateOfTheCheckoutOutOfMerge(t *testing.T) {
 	testfix.GitIn(t, repo, "switch", "-q", "-c", "elsewhere")
 
 	assertAvailable(t, dataDir, repo, id, "merge")
+}
+
+func TestMergeRecordsAMergeEventWithTheNewTipOfTheDefaultBranch(t *testing.T) {
+	dataDir, id, repo, s := mergeReady(t)
+	into := testfix.ReadTicket(t, dataDir, id).Project.DefaultBranch
+
+	if err := merge(t, dataDir, repo, id); err != nil {
+		t.Fatal(err)
+	}
+
+	events, err := s.Events(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 1 || events[0].Kind != store.EventMerge {
+		t.Fatalf("events = %v, want one merge event", events)
+	}
+	var detail map[string]string
+	if err := json.Unmarshal(events[0].Detail, &detail); err != nil {
+		t.Fatal(err)
+	}
+	tip := testfix.GitOut(t, repo, "rev-parse", into)
+	if detail["into"] != into || detail["commit"] != tip || len(detail) != 2 {
+		t.Errorf("detail = %v, want into %s and commit %s", detail, into, tip)
+	}
+}
+
+func TestMergeRecordsNoEventWhenTheMergeIsRefused(t *testing.T) {
+	dataDir, id, repo, s := mergeReady(t)
+	testfix.GitIn(t, repo, "switch", "-q", "-c", "elsewhere")
+
+	if err := merge(t, dataDir, repo, id); err == nil {
+		t.Fatal("the merge succeeded, want a refusal")
+	}
+	if events, err := s.Events(id); err != nil || len(events) != 0 {
+		t.Errorf("events = %v, err = %v, want none", events, err)
+	}
 }

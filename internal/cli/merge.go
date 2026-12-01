@@ -52,7 +52,15 @@ func mergeTicket(s *store.Store, ticket store.Ticket) error {
 	if err := mergeStateRefusal(s, ticket); err != nil {
 		return err
 	}
-	return withMergeAdvice(project.Merge(ticket.Project.Path, ticket.Branch, ticket.Project.DefaultBranch), ticket)
+	path, into := ticket.Project.Path, ticket.Project.DefaultBranch
+	if err := withMergeAdvice(project.Merge(path, ticket.Branch, into), ticket); err != nil {
+		return err
+	}
+	commit, err := project.ResolveCommit(path, into)
+	if err != nil {
+		return err
+	}
+	return s.AddEvent(ticket.ID, store.EventMerge, map[string]string{"into": into, "commit": commit})
 }
 
 // mergeRefusal returns why a ticket can't merge, whatever the state of the

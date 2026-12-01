@@ -32,7 +32,20 @@ var migrations = []string{
 	baseCommitSchema,
 	instanceKeySchema,
 	landedSchema,
+	ticketEventsSchema,
 }
+
+const ticketEventsSchema = `
+CREATE TABLE ticket_events (
+  id        INTEGER PRIMARY KEY,
+  ticket_id INTEGER NOT NULL REFERENCES tickets(id),
+  kind      TEXT NOT NULL,
+  detail    TEXT NOT NULL DEFAULT '{}',
+  at        TEXT NOT NULL
+) STRICT;
+
+CREATE INDEX ticket_events_ticket ON ticket_events(ticket_id, id);
+`
 
 // landed_commit is the ticket tip that was found landed. The not_landed pair
 // is the ticket tip and the commit of the default branch of the last check
