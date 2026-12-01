@@ -1679,20 +1679,30 @@ func (s *Store) ChangeStatusWith(id int64, status TicketStatus, work func() erro
 
 // ChangeStatusWithCommit applies a status change like ChangeStatusWith, and
 // stores the commit that work returns as the commit of the ticket in the same
-// transaction. An empty commit leaves the stored one alone.
-func (s *Store) ChangeStatusWithCommit(id int64, status TicketStatus, work func() (string, error)) error {
+// transaction. An empty commit leaves the stored one alone. A non-empty
+// event kind records an event of that kind at the time of the change, and a
+// failed work records neither.
+func (s *Store) ChangeStatusWithCommit(
+	id int64, status TicketStatus, event string, work func() (string, error),
+) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 
-	if err := changeStatus(tx, id, status, time.Now()); err != nil {
+	now := time.Now()
+	if err := changeStatus(tx, id, status, now); err != nil {
 		return err
 	}
 	commit, err := work()
 	if err != nil {
 		return err
+	}
+	if event != "" {
+		if err := addEvent(tx, id, event, nil, now); err != nil {
+			return err
+		}
 	}
 	if commit != "" {
 		if _, err := tx.Exec("UPDATE tickets SET commit_id = ? WHERE id = ?", commit, id); err != nil {

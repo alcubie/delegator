@@ -739,3 +739,52 @@ func TestAcceptKeepsTheCommitWhenTheBranchWasRebased(t *testing.T) {
 		t.Errorf("commit = %s, want the recorded %s", got, ticket.Commit)
 	}
 }
+
+func TestAcceptRecordsAForcedAcceptAsAnEvent(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo := readyTicket(t, dataDir)
+	commitReadyWork(t, s, dataDir, ticketID)
+
+	if _, err := runIn(t, dataDir, repo, "accept", "--force", fmt.Sprint(ticketID)); err != nil {
+		t.Fatal(err)
+	}
+	events, err := s.Events(ticketID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 1 || events[0].Kind != store.EventForcedAccept {
+		t.Fatalf("events = %+v, want one %s", events, store.EventForcedAccept)
+	}
+	if got := testfix.ReadTicket(t, dataDir, ticketID).Status; got != store.Done {
+		t.Errorf("status = %q, want %q", got, store.Done)
+	}
+}
+
+func TestAcceptRecordsNoEventWithoutForce(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo := readyTicket(t, dataDir)
+	ticket := commitReadyWork(t, s, dataDir, ticketID)
+	testfix.GitAs(t, repo, "merge", "-q", "--no-ff", "-m", "merge ticket", ticket.Branch)
+
+	if _, err := runIn(t, dataDir, repo, "accept", fmt.Sprint(ticketID)); err != nil {
+		t.Fatal(err)
+	}
+	if events, err := s.Events(ticketID); err != nil || len(events) != 0 {
+		t.Errorf("events = %+v, err = %v, want none", events, err)
+	}
+}
+
+func TestAcceptRecordsNoEventWhenAForcedAcceptFails(t *testing.T) {
+	dataDir := t.TempDir()
+	s, ticketID, repo := readyTicket(t, dataDir)
+	if err := s.ChangeStatus(ticketID, store.Running); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := runIn(t, dataDir, repo, "accept", "--force", fmt.Sprint(ticketID)); err == nil {
+		t.Fatal("err = nil, want the refusal of a ticket that is not ready")
+	}
+	if events, err := s.Events(ticketID); err != nil || len(events) != 0 {
+		t.Errorf("events = %+v, err = %v, want none", events, err)
+	}
+}
