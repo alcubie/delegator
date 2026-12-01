@@ -416,7 +416,7 @@ func (s *Store) AddTicket(projectID int64, title string, dependsOn ...int64) (in
 	if err := addTransition(tx, id, "", Queued, arrived); err != nil {
 		return 0, err
 	}
-	if err := addDependencies(tx, id, dependsOn); err != nil {
+	if _, err := addDependencies(tx, id, dependsOn); err != nil {
 		return 0, err
 	}
 	return id, tx.Commit()
