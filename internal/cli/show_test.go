@@ -843,7 +843,7 @@ func TestRunShowJSONReportsWhetherAReadyTicketLanded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	testfix.GitIn(t, repo, "merge", "--no-ff", "-m", "merge the ticket", ticket.Branch)
+	testfix.GitAs(t, repo, "merge", "--no-ff", "-m", "merge the ticket", ticket.Branch)
 	if got := showJSON(t, dataDir, repo, fmt.Sprint(id))["landed"]; got != true {
 		t.Errorf("landed after the merge = %#v, want true", got)
 	}
@@ -862,7 +862,7 @@ func TestRunShowJSONReportsNoMergeAnswerForALandedTicket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	testfix.GitIn(t, repo, "merge", "--no-ff", "-m", "merge the ticket", ticket.Branch)
+	testfix.GitAs(t, repo, "merge", "--no-ff", "-m", "merge the ticket", ticket.Branch)
 	shown := showJSON(t, dataDir, repo, fmt.Sprint(id))
 	if shown["landed"] != true || shown["merges_cleanly"] != nil {
 		t.Errorf("landed = %#v, merges_cleanly = %#v after the merge, want true and null",
