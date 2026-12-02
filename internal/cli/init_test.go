@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -163,6 +164,9 @@ func TestInitWithoutAKnownAgentExplainsHowToRegisterOne(t *testing.T) {
 
 func TestInitPromptsToInstallAMissingCodexAdapter(t *testing.T) {
 	dataDir := t.TempDir()
+	share := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", share)
+	connectors := filepath.Join(share, "delegator", "connectors")
 	bin := t.TempDir()
 	executable(t, bin, "codex")
 	t.Setenv("PATH", bin)
@@ -187,7 +191,8 @@ func TestInitPromptsToInstallAMissingCodexAdapter(t *testing.T) {
 		"1. Codex\nSelection",
 		"Delegator uses Agent Client Protocol (ACP) to communicate with Codex while it runs ticket tasks",
 		"The required ACP command codex-acp is not available",
-		"npm install -g @agentclientprotocol/codex-acp? [Y/n]",
+		"Delegator installs it into " + connectors,
+		"npm install --prefix " + connectors + " -g @agentclientprotocol/codex-acp? [Y/n]",
 		"Setup complete",
 	}
 	for _, want := range wants {
