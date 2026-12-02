@@ -21,6 +21,7 @@ derive the shape of the repository by reading it.
 - `internal/project` is the only package that starts git.
 - `internal/inbox` decides which ticket is in which group and in what order,
   and writes no text.
+- `internal/datadir` finds the data directory of the platform.
 - `internal/config` describes the instance settings stored in SQLite.
 - `internal/testfix` holds the fixtures that more than one package's tests need.
 

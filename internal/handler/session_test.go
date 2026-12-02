@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -13,6 +14,8 @@ import (
 	"time"
 
 	acp "github.com/coder/acp-go-sdk"
+
+	"github.com/alcubie/delegator/internal/connector"
 )
 
 // syncBuffer collects the writes of more than one goroutine. A session's
@@ -228,4 +231,28 @@ func TestAllowAllTakesTheOptionThatAllowsAlwaysWhenItIsTheOnlyOne(t *testing.T) 
 			t.Errorf("event %d is %+v, want it allowed", i, events[i])
 		}
 	}
+}
+
+func TestStartRunsABareCommandFromTheConnectorsDirectory(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("PATH", t.TempDir())
+	dir, err := connector.Dir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := connector.ExecutablePath(dir, "stub-connector", runtime.GOOS)
+	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	name, argv, _ := stubLaunch(t, "", stubTurnPermissions, stubLoads)
+	if err := os.Symlink(argv[0], link); err != nil {
+		t.Fatal(err)
+	}
+	argv[0] = "stub-connector"
+	var stderr syncBuffer
+	s, err := Start(t.Context(), name, argv, AllowAll(), t.TempDir(), SessionOptions{}, &stderr)
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	_ = s.Close()
 }

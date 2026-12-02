@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/alcubie/delegator/internal/config"
+	"github.com/alcubie/delegator/internal/connector"
 	"github.com/alcubie/delegator/internal/store"
 )
 
@@ -344,11 +345,7 @@ func adapterPathAtPrefix(prefix, executable, goos string) (string, error) {
 	if !filepath.IsAbs(prefix) {
 		return "", fmt.Errorf("npm returned an invalid global prefix %q", prefix)
 	}
-	bin := prefix
-	if goos != "windows" {
-		bin = filepath.Join(prefix, "bin")
-	}
-	return exec.LookPath(filepath.Join(bin, executable))
+	return exec.LookPath(connector.ExecutablePath(prefix, executable, goos))
 }
 
 func runAdapterInstaller(cmd *cobra.Command, spec adapterSpec) error {

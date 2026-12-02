@@ -11,6 +11,8 @@ import (
 	"sync"
 
 	acp "github.com/coder/acp-go-sdk"
+
+	"github.com/alcubie/delegator/internal/connector"
 )
 
 // Policy decides permission requests from the tool kind and displayed title.
@@ -94,7 +96,11 @@ func open(
 	if len(argv) == 0 {
 		return nil, fmt.Errorf("agent %q has no command", name)
 	}
-	cmd := exec.Command(argv[0], argv[1:]...)
+	command := argv[0]
+	if path, err := connector.Find(command); err == nil {
+		command = path
+	}
+	cmd := exec.Command(command, argv[1:]...)
 	cmd.Dir = cwd
 	cmd.Env = append(cmd.Environ(), options.Environment...)
 	cmd.Stderr = stderr
