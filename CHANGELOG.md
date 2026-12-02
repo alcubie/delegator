@@ -8,6 +8,22 @@ behaves differently. Don't name the function that changed.
 
 # Changelog
 
+## v0.2.1 - 2026-12-02
+
+### Added
+
+- `dg` now keeps a history of events for each ticket. It records a merge with `dg ticket merge` (with the target branch and its new commit), an accept with `dg ticket accept --force`, a title change with `dg ticket edit --title`, and each dependency that `dg ticket depend` adds or removes.
+- `dg` has its own connectors directory for each user, shared by all data directories. It is at `~/.local/share/delegator/connectors` on Linux and macOS (or under `XDG_DATA_HOME` if you set it), and at `%LOCALAPPDATA%\delegator\connectors` on Windows. `dg` looks for a connector there before it looks on the PATH.
+
+### Changed
+
+- `dg init` now installs a connector into the connectors directory, not into the global npm directory, so it doesn't need admin rights. It doesn't install a second copy of a connector that it already finds in the connectors directory or on the PATH. If npm is missing, the error names the package to install.
+- The JSON output of the agents list is now an object with `connectors_dir` and `agents`, not an array. Each agent also shows the path where `dg` found it. Tools that read the old array shape must be updated.
+
+### Fixed
+
+- `dg init` can now install a connector when the global npm directory belongs to root, as it does with Node from nodejs.org on macOS or from a Linux system package. Before, the install failed with an `EACCES` error.
+
 ## v0.2.0 - 2026-11-30
 
 ### Added
