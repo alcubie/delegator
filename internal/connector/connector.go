@@ -2,11 +2,11 @@
 package connector
 
 import (
-	"errors"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+
+	"github.com/alcubie/delegator/internal/datadir"
 )
 
 // Dir returns the connectors directory of the user. Every data directory
@@ -16,28 +16,11 @@ func Dir() (string, error) {
 }
 
 func dirFor(goos string) (string, error) {
-	switch goos {
-	case "darwin":
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		return filepath.Join(home, "Library", "Application Support", "Delegator", "connectors"), nil
-	case "windows":
-		dir := os.Getenv("LOCALAPPDATA")
-		if dir == "" {
-			return "", errors.New("%LOCALAPPDATA% is not set")
-		}
-		return filepath.Join(dir, "Delegator", "connectors"), nil
-	}
-	if dir := os.Getenv("XDG_DATA_HOME"); dir != "" {
-		return filepath.Join(dir, "delegator", "connectors"), nil
-	}
-	home, err := os.UserHomeDir()
+	dir, err := datadir.For(goos)
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".local", "share", "delegator", "connectors"), nil
+	return filepath.Join(dir, "connectors"), nil
 }
 
 // ExecutablePath is where npm with --prefix dir puts the executable name.

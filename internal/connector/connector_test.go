@@ -70,14 +70,14 @@ func TestFindDoesNotLookElsewhereForAnAbsolutePath(t *testing.T) {
 	}
 }
 
-func TestDirForNamesEachPlatform(t *testing.T) {
+func TestDirIsBelowTheDataDirectoryOfEachPlatform(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", "")
 	t.Setenv("HOME", "/home/u")
-	t.Setenv("LOCALAPPDATA", `/local`)
+	t.Setenv("LOCALAPPDATA", "/local")
 	for goos, want := range map[string]string{
 		"linux":   "/home/u/.local/share/delegator/connectors",
-		"darwin":  "/home/u/Library/Application Support/Delegator/connectors",
-		"windows": "/local/Delegator/connectors",
+		"darwin":  "/home/u/.local/share/delegator/connectors",
+		"windows": "/local/delegator/connectors",
 	} {
 		if got, err := dirFor(goos); err != nil || filepath.ToSlash(got) != want {
 			t.Errorf("dirFor(%s) = %q, %v, want %q", goos, got, err, want)
