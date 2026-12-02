@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os/exec"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -12,13 +11,20 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/alcubie/delegator/internal/config"
+	"github.com/alcubie/delegator/internal/connector"
 	"github.com/alcubie/delegator/internal/store"
 )
+
+type agentsJSON struct {
+	ConnectorsDir string      `json:"connectors_dir"`
+	Agents        []agentJSON `json:"agents"`
+}
 
 type agentJSON struct {
 	Name  string   `json:"name"`
 	Argv  []string `json:"argv"`
 	Found bool     `json:"found"`
+	Path  string   `json:"path,omitempty"`
 	// Adapter is present only when the command is missing and dg init would
 	// still offer the agent.
 	Adapter *adapterJSON `json:"adapter,omitempty"`
@@ -50,7 +56,11 @@ func agentsCommand(dataDir *string, cfg *config.Config) *cobra.Command {
 			}); err != nil {
 				return err
 			}
-			return writeValue(cmd.OutOrStdout(), agentValues(agents), false, func(out io.Writer) {
+			values, err := agentValues(agents)
+			if err != nil {
+				return err
+			}
+			return writeValue(cmd.OutOrStdout(), values, false, func(out io.Writer) {
 				writeAgents(out, agents, cfg.DefaultAgent, all)
 			})
 		},
@@ -66,47 +76,58 @@ func agentsCommand(dataDir *string, cfg *config.Config) *cobra.Command {
 // them, whether or not its executable is on PATH; --all selects what the
 // terminal list shows and leaves the structured result alone. An instance with
 // no agents is an empty array rather than null.
-func agentValues(agents []store.Agent) []agentJSON {
+func agentValues(agents []store.Agent) (agentsJSON, error) {
+	dir, err := connector.Dir()
+	if err != nil {
+		return agentsJSON{}, err
+	}
 	values := make([]agentJSON, 0, len(agents))
 	for _, agent := range agents {
-		_, err := agentExecutable(agent)
-		value := agentJSON{Name: agent.Name, Argv: agent.Argv, Found: err == nil}
+		path, err := agentExecutable(agent)
+		value := agentJSON{Name: agent.Name, Argv: agent.Argv, Found: err == nil, Path: path}
 		if spec, installable := installableAdapter(agent); installable {
 			value.Adapter = &adapterJSON{Command: spec.Executable, Package: spec.Package}
 		}
 		values = append(values, value)
 	}
-	return values
+	return agentsJSON{ConnectorsDir: dir, Agents: values}, nil
 }
 
-// agentsResultSchema describes the array of registered agents returned by
-// agents.
+// agentsResultSchema describes the object returned by agents: the shared
+// connectors directory and the array of registered agents.
 func agentsResultSchema() map[string]any {
-	return map[string]any{
-		"type": "array",
-		"items": map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"name": map[string]any{"type": "string"},
-				"argv": map[string]any{
-					"type":     "array",
-					"items":    map[string]any{"type": "string"},
-					"minItems": 1,
-				},
-				"found": map[string]any{"type": "boolean"},
-				"adapter": map[string]any{
-					"type": "object",
-					"properties": map[string]any{
-						"command": map[string]any{"type": "string"},
-						"package": map[string]any{"type": "string"},
-					},
-					"required":             []string{"command", "package"},
-					"additionalProperties": true,
-				},
+	agent := map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"name": map[string]any{"type": "string"},
+			"argv": map[string]any{
+				"type":     "array",
+				"items":    map[string]any{"type": "string"},
+				"minItems": 1,
 			},
-			"required":             []string{"name", "argv", "found"},
-			"additionalProperties": true,
+			"found": map[string]any{"type": "boolean"},
+			"path":  map[string]any{"type": "string"},
+			"adapter": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"command": map[string]any{"type": "string"},
+					"package": map[string]any{"type": "string"},
+				},
+				"required":             []string{"command", "package"},
+				"additionalProperties": true,
+			},
 		},
+		"required":             []string{"name", "argv", "found"},
+		"additionalProperties": true,
+	}
+	return map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"connectors_dir": map[string]any{"type": "string"},
+			"agents":         map[string]any{"type": "array", "items": agent},
+		},
+		"required":             []string{"connectors_dir", "agents"},
+		"additionalProperties": true,
 	}
 }
 
@@ -140,10 +161,10 @@ func writeAgents(out io.Writer, agents []store.Agent, defaultName string, all bo
 }
 
 // agentExecutable is the CLI's definition of an available registry entry.
-// Keep the environment-dependent PATH lookup here rather than in the store,
+// Keep the environment-dependent lookup in connector rather than in the store,
 // whose validation is limited to the registry data itself.
 func agentExecutable(agent store.Agent) (string, error) {
-	return exec.LookPath(agent.Argv[0])
+	return connector.Find(agent.Argv[0])
 }
 
 func commandText(argv []string) string {

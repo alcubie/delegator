@@ -20,9 +20,19 @@ func executable(t *testing.T, dir, name string) string {
 	return path
 }
 
-// agentsResult reads the array that agents returns through the protocol, with
-// params as the JSON object of the request.
+// agentsResult reads the array of agents that agents returns through the
+// protocol, with params as the JSON object of the request.
 func agentsResult(t *testing.T, dataDir, workDir, params string) []any {
+	t.Helper()
+	agents, ok := agentsObject(t, dataDir, workDir, params)["agents"].([]any)
+	if !ok {
+		t.Fatal("agents result holds no array of agents")
+	}
+	return agents
+}
+
+// agentsObject reads the whole result of agents.
+func agentsObject(t *testing.T, dataDir, workDir, params string) map[string]any {
 	t.Helper()
 	out, err := rpcIn(t, dataDir, workDir, `{"jsonrpc":"2.0","method":"agents","params":`+params+`,"id":1}`)
 	if err != nil {
@@ -32,9 +42,9 @@ func agentsResult(t *testing.T, dataDir, workDir, params string) []any {
 	if response["error"] != nil {
 		t.Fatalf("agents response = %#v, want a result", response)
 	}
-	result, ok := response["result"].([]any)
+	result, ok := response["result"].(map[string]any)
 	if !ok {
-		t.Fatalf("agents result = %#v, want an array", response["result"])
+		t.Fatalf("agents result = %#v, want an object", response["result"])
 	}
 	return result
 }
@@ -248,17 +258,20 @@ func TestRPCDiscoverAgentsResultContract(t *testing.T) {
 	bin := t.TempDir()
 	executable(t, bin, "codex-acp")
 	t.Setenv("PATH", bin)
-	result := agentsResult(t, dataDir, t.TempDir(), "{}")
+	result := agentsObject(t, dataDir, t.TempDir(), "{}")
 	if err := validator.Validate(result); err != nil {
 		t.Fatalf("agent list does not satisfy the advertised schema: %v", err)
 	}
-	for _, invalid := range []any{nil, false, float64(0), "", map[string]any{}} {
+	for _, invalid := range []any{nil, false, float64(0), "", map[string]any{}, []any{}} {
 		if err := validator.Validate(invalid); err == nil {
 			t.Errorf("agents schema accepts %#v", invalid)
 		}
 	}
 
-	requiredResultFields(t, validator, result, firstResultRow, "name", "argv", "found")
+	requiredResultFields(t, validator, result, func(result any) map[string]any {
+		return firstResultRow(resultObject(result)["agents"])
+	}, "name", "argv", "found")
+	requiredResultFields(t, validator, result, resultObject, "connectors_dir", "agents")
 }
 
 func TestRPCDiscoverPublishesTheAgentsResultSchema(t *testing.T) {
@@ -267,8 +280,8 @@ func TestRPCDiscoverPublishesTheAgentsResultSchema(t *testing.T) {
 		t.Errorf("agents result schema = %#v, want %#v", got, want)
 	}
 	published := openRPCMethodNamed(t, rpcDiscover(t), "agents").Result
-	if published.Schema["type"] != "array" {
-		t.Errorf("published agents result schema = %#v, want an array", published.Schema)
+	if published.Schema["type"] != "object" {
+		t.Errorf("published agents result schema = %#v, want an object", published.Schema)
 	}
 	if strings.Contains(published.Description, "not yet exposed") ||
 		!strings.Contains(published.Description, "all") {
@@ -468,5 +481,22 @@ func TestAgentsModelsReportsAnAgentWithNoModelOption(t *testing.T) {
 	want := "agent does not allow setting a specific model"
 	if err == nil || err.Error() != want {
 		t.Fatalf("error = %v, want %q", err, want)
+	}
+}
+
+func TestAgentsResultGivesTheConnectorsDirectoryAndTheFoundPath(t *testing.T) {
+	dataDir := testfix.XDGDataDir(t)
+	bin := t.TempDir()
+	want := executable(t, bin, "codex-acp")
+	t.Setenv("PATH", bin)
+	result := agentsObject(t, t.TempDir(), t.TempDir(), "{}")
+	if got, want := result["connectors_dir"], filepath.Join(dataDir, "connectors"); got != want {
+		t.Errorf("connectors_dir = %v, want %v", got, want)
+	}
+	for _, value := range result["agents"].([]any) {
+		agent := value.(map[string]any)
+		if agent["name"] == "codex" && agent["path"] != want {
+			t.Errorf("codex path = %v, want %v", agent["path"], want)
+		}
 	}
 }
