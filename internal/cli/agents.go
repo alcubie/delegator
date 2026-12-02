@@ -69,6 +69,7 @@ func agentsCommand(dataDir *string, cfg *config.Config) *cobra.Command {
 		"include registered agents whose executable is missing (default: show available agents only)")
 	cmd.AddCommand(addAgentCommand(dataDir, cfg))
 	cmd.AddCommand(agentModelsCommand(dataDir, cfg))
+	cmd.AddCommand(installAgentCommand())
 	return rpcOperationCommand("agents", cmd)
 }
 
