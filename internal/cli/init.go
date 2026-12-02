@@ -5,10 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -281,10 +282,15 @@ func prepareAdapter(
 ) (bool, error) {
 	out := cmd.OutOrStdout()
 	prompt := newInitPrompter(cmd.InOrStdin(), out)
-	installArgv := []string{"npm", "install", "-g", choice.Adapter.Package}
+	connectors, err := connector.Dir()
+	if err != nil {
+		return false, err
+	}
+	installArgv := adapterInstallArgv(connectors, choice.Adapter)
 	fmt.Fprintf(out, "\nDelegator uses Agent Client Protocol (ACP) to communicate with %s while it runs ticket tasks.\n",
 		displayAgentName(choice.Agent.Name))
 	fmt.Fprintf(out, "The required ACP command %s is not available.\n", choice.Adapter.Executable)
+	fmt.Fprintf(out, "Delegator installs it into %s, which doesn't need admin rights.\n", connectors)
 	wantInstall, err := prompt.confirm("Install it now with " + commandText(installArgv) + "?")
 	if err != nil {
 		return false, err
@@ -297,7 +303,7 @@ func prepareAdapter(
 			choice.NeedsAdapter = false
 			return true, nil
 		}
-		path, err := installedAdapterPath(cmd, choice.Adapter)
+		path, err := installedAdapterPath(connectors, choice.Adapter)
 		if err == nil {
 			choice.Agent.Argv[0] = path
 			choice.Agent.InstallHint = ""
@@ -308,9 +314,9 @@ func prepareAdapter(
 			choice.NeedsAdapter = false
 			return true, nil
 		}
-		fmt.Fprintf(out, "npm completed, but Delegator could not locate %s: %v\n", choice.Adapter.Executable, err)
-		fmt.Fprintln(out, "Check npm prefix -g for the global install directory. Add that directory (bin on Unix) "+
-			"to PATH and restart your terminal, or enter the full ACP command path below.")
+		fmt.Fprintf(out, "npm completed, but Delegator could not find %s in %s: %v\n",
+			choice.Adapter.Executable, connectors, err)
+		fmt.Fprintln(out, "Enter the full ACP command path below.")
 	}
 
 	command, read, err := prompt.line("ACP command or absolute path (leave blank to cancel): ")
@@ -329,27 +335,27 @@ func prepareAdapter(
 	return true, nil
 }
 
-// npm can install successfully outside the current process's PATH. Persist the
-// resolved command so future runs do not depend on a terminal PATH refresh.
-func installedAdapterPath(cmd *cobra.Command, spec adapterSpec) (string, error) {
-	query := exec.CommandContext(cmd.Context(), "npm", "prefix", "-g")
-	query.Stderr = cmd.ErrOrStderr()
-	output, err := query.Output()
-	if err != nil {
-		return "", fmt.Errorf("query npm global prefix: %w", err)
-	}
-	return adapterPathAtPrefix(strings.TrimSpace(string(output)), spec.Executable, runtime.GOOS)
+func installedAdapterPath(connectors string, spec adapterSpec) (string, error) {
+	return exec.LookPath(connector.ExecutablePath(connectors, spec.Executable, runtime.GOOS))
 }
 
-func adapterPathAtPrefix(prefix, executable, goos string) (string, error) {
-	if !filepath.IsAbs(prefix) {
-		return "", fmt.Errorf("npm returned an invalid global prefix %q", prefix)
-	}
-	return exec.LookPath(connector.ExecutablePath(prefix, executable, goos))
+func adapterInstallArgv(connectors string, spec adapterSpec) []string {
+	return []string{"npm", "install", "--prefix", connectors, "-g", spec.Package}
 }
 
 func runAdapterInstaller(cmd *cobra.Command, spec adapterSpec) error {
-	argv := []string{"npm", "install", "-g", spec.Package}
+	connectors, err := connector.Dir()
+	if err != nil {
+		return err
+	}
+	if _, err := exec.LookPath("npm"); err != nil {
+		return fmt.Errorf("npm is needed to download the connector %s, and Delegator did not find it on the PATH",
+			spec.Package)
+	}
+	if err := os.MkdirAll(connectors, 0o755); err != nil {
+		return err
+	}
+	argv := adapterInstallArgv(connectors, spec)
 	fmt.Fprintf(cmd.OutOrStdout(), "Running %s\n", commandText(argv))
 	install := exec.Command(argv[0], argv[1:]...)
 	install.Stdin = cmd.InOrStdin()
@@ -358,7 +364,7 @@ func runAdapterInstaller(cmd *cobra.Command, spec adapterSpec) error {
 	if err := install.Run(); err != nil {
 		return fmt.Errorf("install %s: %w", spec.Executable, err)
 	}
-	return nil
+	return connector.Record(connectors, spec.Package, time.Now())
 }
 
 func writeIncompleteInit(out io.Writer) error {
