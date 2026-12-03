@@ -99,6 +99,7 @@ type stubRecord struct {
 	Cwd                   string                              `json:"cwd"`
 	AdditionalDirectories []string                            `json:"additionalDirectories"`
 	Environment           string                              `json:"environment"`
+	Path                  string                              `json:"path"`
 	Decisions             []string                            `json:"decisions"`
 }
 
@@ -339,6 +340,7 @@ func (a *stubAgent) write() error {
 		Cwd:                   a.cwd,
 		AdditionalDirectories: a.directories,
 		Environment:           os.Getenv(stubEnvironmentName),
+		Path:                  os.Getenv("PATH"),
 		Decisions:             a.decisions,
 	})
 	if err != nil {
