@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/alcubie/delegator/internal/config"
+	"github.com/alcubie/delegator/internal/handler"
 	"github.com/alcubie/delegator/internal/run"
 	"github.com/alcubie/delegator/internal/store"
 )
@@ -221,6 +222,7 @@ func noSession(s *store.Store, dataDir string, id int64) error {
 // agent's environment, replacing any inherited values of either so a chat
 // started from inside another chat does not keep its parent's.
 func chatEnvironment(environ []string, cacheDir string, pid int) []string {
+	environ = handler.WithExecutableOnPath(environ)
 	environ = withoutEnv(environ, run.ProjectCacheEnvironment)
 	environ = withoutEnv(environ, run.ChatPIDEnvironment)
 	return append(environ,

@@ -102,7 +102,7 @@ func open(
 	}
 	cmd := exec.Command(command, argv[1:]...)
 	cmd.Dir = cwd
-	cmd.Env = append(cmd.Environ(), options.Environment...)
+	cmd.Env = append(WithExecutableOnPath(cmd.Environ()), options.Environment...)
 	cmd.Stderr = stderr
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
