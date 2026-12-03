@@ -8,6 +8,12 @@ behaves differently. Don't name the function that changed.
 
 # Changelog
 
+## v0.2.2 - 2026-12-03
+
+### Fixed
+
+- An agent can now call `dg` even when `dg` isn't on your PATH. Before, if you started `dg` by its full path from a shell without `dg` on the PATH, the agent of a run or of `dg ticket chat` couldn't run `dg ticket show` or `dg ticket finish`.
+
 ## v0.2.1 - 2026-12-02
 
 ### Added
