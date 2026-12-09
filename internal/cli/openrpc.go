@@ -219,6 +219,8 @@ func rpcResultSchema(operation string) map[string]any {
 		return projectListResultSchema()
 	case "show":
 		return showResultSchema()
+	case "ticket.history":
+		return historyResultSchema()
 	case "ticket.runs":
 		return runsResultSchema()
 	case "version":

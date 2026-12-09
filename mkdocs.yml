@@ -54,6 +54,7 @@ nav:
           - chat: reference/dg_ticket_chat.md
           - diff: reference/dg_ticket_diff.md
           - runs: reference/dg_ticket_runs.md
+          - history: reference/dg_ticket_history.md
       - queue:
           - Overview: reference/dg_queue.md
           - pause: reference/dg_queue_pause.md

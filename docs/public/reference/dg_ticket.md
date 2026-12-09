@@ -23,6 +23,7 @@ dg ticket [flags]
   dg ticket depend 42 --after 17
   dg ticket chat 42
   dg ticket runs 42
+  dg ticket history 42
 ```
 
 ### Options
@@ -49,6 +50,7 @@ dg ticket [flags]
 * [dg ticket diff](dg_ticket_diff.md)	 - Open the change of a ticket in your diff tool.
 * [dg ticket edit](dg_ticket_edit.md)	 - Change the title and the prose of a queued ticket.
 * [dg ticket finish](dg_ticket_finish.md)	 - Record the commit of a ticket and mark it Ready.
+* [dg ticket history](dg_ticket_history.md)	 - Show the timeline of a ticket.
 * [dg ticket list](dg_ticket_list.md)	 - List every ticket, whatever its status
 * [dg ticket map](dg_ticket_map.md)	 - Show the dependency graph of a ticket
 * [dg ticket merge](dg_ticket_merge.md)	 - Merge a ready ticket into the default branch.

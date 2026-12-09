@@ -63,7 +63,8 @@ func ticketCommand(dataDir *string, workDir string, cfg *config.Config) *cobra.C
   dg ticket move 42 top
   dg ticket depend 42 --after 17
   dg ticket chat 42
-  dg ticket runs 42`,
+  dg ticket runs 42
+  dg ticket history 42`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
@@ -86,6 +87,7 @@ func ticketCommand(dataDir *string, workDir string, cfg *config.Config) *cobra.C
 	cmd.AddCommand(diffCommand(dataDir, workDir, cfg))
 	cmd.AddCommand(rerunCommand(dataDir, cfg))
 	cmd.AddCommand(runsCommand(dataDir))
+	cmd.AddCommand(historyCommand(dataDir))
 	cmd.AddCommand(runCommand(dataDir, cfg))
 	return cmd
 }
