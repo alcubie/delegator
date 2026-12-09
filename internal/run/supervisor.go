@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/alcubie/delegator/internal/config"
+	"github.com/alcubie/delegator/internal/project"
 	"github.com/alcubie/delegator/internal/store"
 )
 
@@ -246,6 +247,9 @@ func supervise(
 	watch := startSupervisorTimer(s, runID, os.Getpid(), runTimeout(cfg), cancel)
 	defer func() { err = errors.Join(err, watch.Close()) }()
 
+	if err := project.RequireGit(); err != nil {
+		return errors.Join(err, s.ChangeStatus(id, store.Failed), s.EndRun(runID, noExitCode, err))
+	}
 	worktree, branchName, err := Worktree(dataDir, ticket)
 	if err != nil {
 		return errors.Join(err, s.ChangeStatus(id, store.Failed), s.EndRun(runID, noExitCode, err))

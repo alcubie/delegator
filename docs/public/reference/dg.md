@@ -6,7 +6,7 @@ Delegate tasks to coding agents
 
 ### Synopsis
 
-Delegator queues work for coding agents and keeps each task in its own Git worktree. Run dg without a command to see the inbox and the state of the queue.
+Delegator queues work for coding agents and keeps each task in its own Git worktree. It needs Git 2.38 or later. Run dg without a command to see the inbox and the state of the queue.
 
 ```
 dg [flags]

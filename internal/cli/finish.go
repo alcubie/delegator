@@ -106,6 +106,9 @@ func finishCommand(dataDir *string, cfg *config.Config, commandPath string) *cob
 					return fmt.Errorf("%w: %s to %s",
 						store.ErrInvalidTicketStateChange, ticket.Status, store.Ready)
 				}
+				if err := project.RequireGit(); err != nil {
+					return err
+				}
 				commit, err := project.CommitOnBranch(ticket.Project.Path, args[1], ticket.Branch)
 				if err != nil {
 					return err

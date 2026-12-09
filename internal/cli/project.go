@@ -129,7 +129,8 @@ func projectAddCommand(dataDir *string, workDir string, cfg *config.Config) *cob
 			"commit, and then it changes nothing. With --git-name and --git-email, given together and only with --init, " +
 			"it first saves them with git config --global as the identity of Git, for every project. A name or an " +
 			"email that Git already has stays as it is. With --dry-run, and only with --init, it changes nothing " +
-			"and lists the Git commands that --init would run, one per line.",
+			"and lists the Git commands that --init would run, one per line. It needs Git " +
+			project.MinGitText() + " or later and refuses an older one.",
 		Example: `  dg project add
   dg project add ~/projects/widget
   dg project add --init ~/projects/notes
@@ -172,6 +173,9 @@ func projectAddCommand(dataDir *string, workDir string, cfg *config.Config) *cob
 					return err
 				}
 				if initialize {
+					if err := project.RequireGit(); err != nil {
+						return err
+					}
 					if err := project.InitWithIdentity(dir, gitName, gitEmail); err != nil {
 						return err
 					}
@@ -225,6 +229,9 @@ func checkGitIdentityFlags(cmd *cobra.Command, initialize bool, name, email stri
 // returns the stored row, so a project registered earlier reports the branch
 // of that registration rather than the branch git reports today.
 func registerProject(s *store.Store, dir string) (store.Project, error) {
+	if err := project.RequireGit(); err != nil {
+		return store.Project{}, err
+	}
 	root, err := project.Root(dir)
 	if err != nil {
 		return store.Project{}, err

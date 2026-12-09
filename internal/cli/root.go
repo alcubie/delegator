@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"runtime"
 
+	"github.com/alcubie/delegator/internal/project"
+
 	"github.com/alcubie/delegator/internal/config"
 	"github.com/alcubie/delegator/internal/datadir"
 	"github.com/alcubie/delegator/internal/store"
@@ -55,7 +57,8 @@ func Root(workDir string) *cobra.Command {
 		Use:   "dg",
 		Short: "Delegate tasks to coding agents",
 		Long: "Delegator queues work for coding agents and keeps each task in its own Git " +
-			"worktree. Run dg without a command to see the inbox and the state of the queue.",
+			"worktree. It needs Git " + project.MinGitText() + " or later. Run dg without a command to see the " +
+			"inbox and the state of the queue.",
 		Example: `  dg
   dg ticket create "Add request tracing" --no-body
   dg ticket show 42`,
