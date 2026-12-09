@@ -10,6 +10,8 @@
 //	write <path> <content>    write the file through the client
 //	prompt <path>             write the prompt to a file
 //	selected-model <path>     write the selected model to a file
+//	run <command>             run the command with sh -c in the directory of the
+//	                          session; when it fails, say its output and end the turn
 //	wait <duration>           wait that long, or until the client cancels
 //	usage <json>              return that standard ACP Usage object
 //	stop <reason>             end the turn with that reason

@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -110,6 +112,11 @@ func (a *fakeAgent) take(
 			err = os.WriteFile(rest, []byte(prompt), recordPerm)
 		case "selected-model":
 			err = os.WriteFile(rest, []byte(a.model), recordPerm)
+		case "run":
+			var failed bool
+			if failed, err = a.run(ctx, id, rest); failed {
+				return acp.StopReasonEndTurn, usage, err
+			}
 		case "wait":
 			cancelled, bad := wait(ctx, rest)
 			if cancelled {
@@ -133,6 +140,24 @@ func (a *fakeAgent) take(
 		}
 	}
 	return acp.StopReasonEndTurn, usage, nil
+}
+
+// run executes the command with sh in the working directory of the agent, which is the directory of the
+// session, and waits
+// for it. When the command exits with a status other than 0, it says the
+// output and reports the failure, so that the turn ends.
+func (a *fakeAgent) run(ctx context.Context, id acp.SessionId, command string) (failed bool, err error) {
+	cmd := exec.CommandContext(ctx, "sh", "-c", command)
+	out, err := cmd.CombinedOutput()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) {
+		return false, err
+	}
+	said := strings.TrimSpace(string(out))
+	if said == "" {
+		said = exit.Error()
+	}
+	return true, a.update(ctx, id, acp.UpdateAgentMessageText(said))
 }
 
 // continueFor waits without consulting the turn's context. It represents an
