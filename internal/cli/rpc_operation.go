@@ -31,11 +31,12 @@ func rpcOperation(command *cobra.Command) (string, bool) {
 // treatment. The tool of diff outlives the request, which the transport
 // cannot hold open.
 var rpcRefusedOperations = map[string]bool{
-	"chat":  true,
-	"diff":  true,
-	"init":  true,
-	"rerun": true,
-	"rpc":   true,
+	"agents.install": true,
+	"chat":           true,
+	"diff":           true,
+	"init":           true,
+	"rerun":          true,
+	"rpc":            true,
 }
 
 // projectPathOperations take the directory of a project as their one

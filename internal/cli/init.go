@@ -362,6 +362,10 @@ func runAdapterInstaller(cmd *cobra.Command, spec adapterSpec) error {
 	install.Stdout = cmd.OutOrStdout()
 	install.Stderr = cmd.ErrOrStderr()
 	if err := install.Run(); err != nil {
+		var exited *exec.ExitError
+		if errors.As(err, &exited) {
+			return fmt.Errorf("install %s: npm exited with status %d", spec.Executable, exited.ExitCode())
+		}
 		return fmt.Errorf("install %s: %w", spec.Executable, err)
 	}
 	return connector.Record(connectors, spec.Package, time.Now())
