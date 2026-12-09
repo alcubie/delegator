@@ -286,6 +286,33 @@ func TestAnActionTheScriptHasNoVerbForFailsTheTurn(t *testing.T) {
 }
 
 // Wait gives the client time to cancel an active turn.
+func TestTheRunActionRunsTheCommandInTheDirectoryOfTheSession(t *testing.T) {
+	dir := t.TempDir()
+	agent, _ := fakeLaunch(t, "run echo $FAKE_RUN > made", "stop end_turn")
+	t.Setenv("FAKE_RUN", "from the environment")
+	turn(t, startFake(t, dir, agent), "do the work")
+	got, err := os.ReadFile(filepath.Join(dir, "made"))
+	if err != nil {
+		t.Fatalf("the command wrote no file in the directory: %v", err)
+	}
+	if strings.TrimSpace(string(got)) != "from the environment" {
+		t.Errorf("the file holds %q", got)
+	}
+}
+
+func TestTheRunActionSaysTheOutputOfAFailedCommandAndEndsTheTurn(t *testing.T) {
+	dir := t.TempDir()
+	agent, _ := fakeLaunch(t, "run echo it broke; exit 3", "run touch later")
+	got := turn(t, startFake(t, dir, agent), "do the work")
+	same(t, got, []handler.Event{
+		{Type: handler.TypeText, Text: "it broke"},
+		{Type: handler.TypeResult, Status: string(acp.StopReasonEndTurn)},
+	})
+	if _, err := os.Stat(filepath.Join(dir, "later")); err == nil {
+		t.Error("the script went on after the failed command")
+	}
+}
+
 func TestTheWaitActionEndsTheTurnWhenTheClientCancels(t *testing.T) {
 	agent, _ := fakeLaunch(t, "text "+fakeText, "wait 1m", "stop end_turn")
 	s := startFake(t, t.TempDir(), agent)
