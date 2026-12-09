@@ -49,6 +49,7 @@ const (
 	codeNotOnDefaultBranch
 	codeMergeConflict
 	codeMergeTimedOut
+	codeGitTooOld
 )
 
 const (
@@ -107,6 +108,7 @@ var errorCodes = map[error]int{
 	project.ErrNotOnDefaultBranch:     codeNotOnDefaultBranch,
 	project.ErrMergeConflict:          codeMergeConflict,
 	project.ErrMergeTimedOut:          codeMergeTimedOut,
+	project.ErrGitTooOld:              codeGitTooOld,
 	store.ErrNewerDatabase:            codeNewerDatabase,
 	store.ErrSelfDependency:           codeSelfDependency,
 	store.ErrDependencyRing:           codeDependencyRing,

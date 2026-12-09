@@ -52,6 +52,9 @@ func mergeTicket(s *store.Store, ticket store.Ticket) error {
 	if err := mergeStateRefusal(s, ticket); err != nil {
 		return err
 	}
+	if err := project.RequireGit(); err != nil {
+		return err
+	}
 	path, into := ticket.Project.Path, ticket.Project.DefaultBranch
 	if err := withMergeAdvice(project.Merge(path, ticket.Branch, into), ticket); err != nil {
 		return err

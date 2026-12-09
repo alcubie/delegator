@@ -32,6 +32,18 @@ func globalGitConfig(t *testing.T, content string) string {
 	return path
 }
 
+// withOldGit puts a git on the PATH that reports a version older than any
+// that Delegator accepts.
+func withOldGit(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	script := "#!/bin/sh\necho 'git version 1.7.1 (Apple Git-1)'\n"
+	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+}
+
 // registerProjects adds projects to a data directory in the given order, as
 // the first ticket of a repository registers one, and returns them in the
 // order of their IDs.
@@ -411,6 +423,36 @@ func TestProjectAddFromALinkedWorktreeResolvesToThePrimaryCheckout(t *testing.T)
 	}
 	if rows := projectRows(t, dataDir); len(rows) != 1 || rows[0].Path != primary {
 		t.Errorf("projects = %v, want the primary checkout %q", rows, primary)
+	}
+}
+
+func TestProjectAddRefusesAnOldGitAndMakesNoProject(t *testing.T) {
+	dataDir := t.TempDir()
+	repo := testfix.Repo(t, repoBranch)
+	withOldGit(t)
+
+	_, err := runIn(t, dataDir, t.TempDir(), "project", "add", repo)
+	if !errors.Is(err, project.ErrGitTooOld) {
+		t.Fatalf("err = %v, want %v", err, project.ErrGitTooOld)
+	}
+	if got := ErrorCode(err); got != codeGitTooOld {
+		t.Errorf("code = %d, want %d", got, codeGitTooOld)
+	}
+	if rows := projectRows(t, dataDir); len(rows) != 0 {
+		t.Errorf("projects = %v, want none", rows)
+	}
+}
+
+func TestProjectAddInitRefusesAnOldGitBeforeItChangesTheFolder(t *testing.T) {
+	dir := t.TempDir()
+	withOldGit(t)
+
+	_, err := runIn(t, t.TempDir(), t.TempDir(), "project", "add", "--init", dir)
+	if !errors.Is(err, project.ErrGitTooOld) {
+		t.Fatalf("err = %v, want %v", err, project.ErrGitTooOld)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+		t.Error("--init made a repository with an old Git")
 	}
 }
 
