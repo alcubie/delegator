@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -29,9 +30,10 @@ var mergeTimeout = 60 * time.Second
 // Merge merges branch into the default branch, which must be checked out in
 // root, with the Git configuration of the person. It doesn't push and doesn't
 // squash. It refuses before it changes anything when the branch is missing,
-// root is on another branch, root has uncommitted changes to tracked files, or
-// the branch conflicts. When git merge fails, Merge aborts it and returns what
-// Git wrote.
+// root is on another branch, a tracked file with uncommitted changes in root is
+// also changed by the branch since the merge base, or the branch conflicts.
+// Other uncommitted changes stay in place, also after a merge that Merge
+// undoes. When git merge fails, Merge undoes it and returns what Git wrote.
 func Merge(root, branch, into string) error {
 	if err := requireBranch(root, branch); err != nil {
 		return err
@@ -47,12 +49,8 @@ func Merge(root, branch, into string) error {
 	if current != into {
 		return fmt.Errorf("%w: it is on %q, not %q", ErrNotOnDefaultBranch, current, into)
 	}
-	status, err := gitOutput(root, "status", "--porcelain=v1", "--untracked-files=no")
-	if err != nil {
+	if err := requireNoOverlap(root, branch, into); err != nil {
 		return err
-	}
-	if status != "" {
-		return fmt.Errorf("the checkout of %s has uncommitted changes: %w", into, ErrCheckoutDirty)
 	}
 	if err := requireMergesCleanly(root, branch, into); err != nil {
 		return err
@@ -84,6 +82,44 @@ func requireBranch(root, branch string) error {
 		return err
 	}
 	return nil
+}
+
+func requireNoOverlap(root, branch, into string) error {
+	local, err := changedFiles(root, "HEAD")
+	if err != nil || len(local) == 0 {
+		return err
+	}
+	base, err := gitOutput(root, "merge-base", "HEAD", "refs/heads/"+branch)
+	if err != nil {
+		return err
+	}
+	theirs, err := changedFiles(root, base, "refs/heads/"+branch)
+	if err != nil {
+		return err
+	}
+	var shared []string
+	for _, f := range theirs {
+		if slices.Contains(local, f) {
+			shared = append(shared, f)
+		}
+	}
+	if len(shared) > 0 {
+		return fmt.Errorf("the checkout of %s has changes to files that %s also changes (%s): %w",
+			into, branch, strings.Join(shared, ", "), ErrCheckoutDirty)
+	}
+	return nil
+}
+
+func changedFiles(root string, revs ...string) ([]string, error) {
+	args := append([]string{"diff", "--name-only", "--no-renames", "-z"}, revs...)
+	out, err := gitOutput(root, args...)
+	if err != nil {
+		return nil, err
+	}
+	if out == "" {
+		return nil, nil
+	}
+	return strings.Split(strings.TrimRight(out, "\x00"), "\x00"), nil
 }
 
 func requireMergesCleanly(root, branch, into string) error {
