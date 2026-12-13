@@ -50,6 +50,7 @@ const (
 	codeMergeConflict
 	codeMergeTimedOut
 	codeGitTooOld
+	codeCheckoutDirty
 )
 
 const (
@@ -109,6 +110,7 @@ var errorCodes = map[error]int{
 	project.ErrMergeConflict:          codeMergeConflict,
 	project.ErrMergeTimedOut:          codeMergeTimedOut,
 	project.ErrGitTooOld:              codeGitTooOld,
+	project.ErrCheckoutDirty:          codeCheckoutDirty,
 	store.ErrNewerDatabase:            codeNewerDatabase,
 	store.ErrSelfDependency:           codeSelfDependency,
 	store.ErrDependencyRing:           codeDependencyRing,

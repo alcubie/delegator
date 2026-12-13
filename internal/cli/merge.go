@@ -122,7 +122,7 @@ func withMergeAdvice(err error, ticket store.Ticket) error {
 		advice = fmt.Sprintf("restore the branch %s in %s, then merge again", branch, path)
 	case errors.Is(err, project.ErrNotOnDefaultBranch):
 		advice = fmt.Sprintf("run git switch %s in %s, then merge again", into, path)
-	case errors.Is(err, project.ErrWorktreeDirty):
+	case errors.Is(err, project.ErrCheckoutDirty):
 		advice = fmt.Sprintf("commit or stash the changes in %s, then merge again", path)
 	case errors.Is(err, project.ErrMergeConflict):
 		advice = fmt.Sprintf("in %s run git merge %s, correct the conflicts and commit", path, branch)

@@ -60,6 +60,7 @@ var namedErrors = map[string]error{
 	"ErrMergeConflict":            project.ErrMergeConflict,
 	"ErrMergeTimedOut":            project.ErrMergeTimedOut,
 	"ErrGitTooOld":                project.ErrGitTooOld,
+	"ErrCheckoutDirty":            project.ErrCheckoutDirty,
 	"ErrNewerDatabase":            store.ErrNewerDatabase,
 	"ErrInvalidAgent":             store.ErrInvalidAgent,
 	"ErrSelfDependency":           store.ErrSelfDependency,
