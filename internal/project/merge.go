@@ -52,7 +52,7 @@ func Merge(root, branch, into string) error {
 		return err
 	}
 	if status != "" {
-		return fmt.Errorf("%w: tracked files have changes", ErrWorktreeDirty)
+		return fmt.Errorf("the checkout of %s has uncommitted changes: %w", into, ErrCheckoutDirty)
 	}
 	if err := requireMergesCleanly(root, branch, into); err != nil {
 		return err

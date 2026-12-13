@@ -88,8 +88,8 @@ func TestMergeRefusesADetachedHead(t *testing.T) {
 func TestMergeRefusesChangesToTrackedFiles(t *testing.T) {
 	dir, _ := landedRepo(t)
 	writeFile(t, dir, "f.txt", "dirty\n")
-	if err := Merge(dir, "ticket", "trunk"); !errors.Is(err, ErrWorktreeDirty) {
-		t.Fatalf("err = %v, want ErrWorktreeDirty", err)
+	if err := Merge(dir, "ticket", "trunk"); !errors.Is(err, ErrCheckoutDirty) {
+		t.Fatalf("err = %v, want ErrCheckoutDirty", err)
 	}
 }
 

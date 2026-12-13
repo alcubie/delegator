@@ -115,8 +115,8 @@ func TestMergeRefusesWhenTheCheckoutHasUncommittedChanges(t *testing.T) {
 	}
 
 	err := merge(t, dataDir, repo, id)
-	if !errors.Is(err, project.ErrWorktreeDirty) {
-		t.Errorf("err = %v, want ErrWorktreeDirty", err)
+	if !errors.Is(err, project.ErrCheckoutDirty) {
+		t.Errorf("err = %v, want ErrCheckoutDirty", err)
 	}
 }
 

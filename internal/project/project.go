@@ -40,6 +40,10 @@ var ErrBranchNotMerged = errors.New("branch not merged")
 // changes which acceptance would discard.
 var ErrWorktreeDirty = errors.New("the worktree has uncommitted changes")
 
+// ErrCheckoutDirty shows that the project checkout has changes to tracked
+// files, which a merge into its branch would mix with.
+var ErrCheckoutDirty = errors.New("tracked files have changes")
+
 // ErrNotARepository shows that the path is not under git version control.
 var ErrNotARepository = errors.New("the directory is not under git version control")
 
