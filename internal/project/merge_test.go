@@ -85,11 +85,58 @@ func TestMergeRefusesADetachedHead(t *testing.T) {
 	}
 }
 
-func TestMergeRefusesChangesToTrackedFiles(t *testing.T) {
+func TestMergeRefusesChangesToAFileTheBranchChanges(t *testing.T) {
 	dir, _ := landedRepo(t)
 	writeFile(t, dir, "f.txt", "dirty\n")
+	err := Merge(dir, "ticket", "trunk")
+	if !errors.Is(err, ErrCheckoutDirty) || !strings.Contains(err.Error(), "f.txt") {
+		t.Fatalf("err = %v, want ErrCheckoutDirty naming f.txt", err)
+	}
+	if got := gitLine(t, dir, "status", "--porcelain"); got != "M f.txt" {
+		t.Errorf("status = %q, want the change kept", got)
+	}
+}
+
+func TestMergeRefusesStagedChangesToAFileTheBranchChanges(t *testing.T) {
+	dir, _ := landedRepo(t)
+	writeFile(t, dir, "f.txt", "dirty\n")
+	gitIn(t, dir, "add", "f.txt")
 	if err := Merge(dir, "ticket", "trunk"); !errors.Is(err, ErrCheckoutDirty) {
 		t.Fatalf("err = %v, want ErrCheckoutDirty", err)
+	}
+}
+
+func TestMergeKeepsLocalChangesToAFileTheBranchLeavesAlone(t *testing.T) {
+	useIdentity(t)
+	dir, _ := landedRepo(t)
+	commitFile(t, dir, "other.txt", "other\n", "other work")
+	writeFile(t, dir, "other.txt", "local\n")
+	if err := Merge(dir, "ticket", "trunk"); err != nil {
+		t.Fatal(err)
+	}
+	if got := gitLine(t, dir, "status", "--porcelain"); got != "M other.txt" {
+		t.Errorf("status = %q, want an unstaged change to other.txt", got)
+	}
+}
+
+func TestMergeKeepsLocalChangesWhenAHookUndoesTheMerge(t *testing.T) {
+	useIdentity(t)
+	dir, _ := landedRepo(t)
+	commitFile(t, dir, "other.txt", "other\n", "other work")
+	writeFile(t, dir, "other.txt", "local\n")
+	writeHook(t, dir, "pre-merge-commit", "exit 1")
+	before := headOf(t, dir)
+	if err := Merge(dir, "ticket", "trunk"); err == nil {
+		t.Fatal("want the hook to fail the merge")
+	}
+	if headOf(t, dir) != before {
+		t.Error("head moved")
+	}
+	if got := gitLine(t, dir, "status", "--porcelain"); got != "M other.txt" {
+		t.Errorf("status = %q, want the local change kept", got)
+	}
+	if got := gitLine(t, dir, "show", ":other.txt"); got != "other" {
+		t.Errorf("index = %q, want the index reset", got)
 	}
 }
 

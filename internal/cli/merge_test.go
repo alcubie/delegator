@@ -108,8 +108,8 @@ func TestMergeRefusesWhenTheCheckoutIsNotOnTheDefaultBranch(t *testing.T) {
 
 func TestMergeRefusesWhenTheCheckoutHasUncommittedChanges(t *testing.T) {
 	dataDir, id, repo, _ := mergeReady(t)
-	testfix.CommitFileIn(t, repo, "tracked.txt", "one\n", "add a tracked file")
-	tracked := filepath.Join(repo, "tracked.txt")
+	testfix.CommitFileIn(t, repo, ticketWorkFile, "one\n", "add the file the ticket changes")
+	tracked := filepath.Join(repo, ticketWorkFile)
 	if err := os.WriteFile(tracked, []byte("changed\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
