@@ -8,6 +8,22 @@ behaves differently. Don't name the function that changed.
 
 # Changelog
 
+## v0.3.0 - 2026-12-21
+
+### Added
+
+- `dg ticket history <id>` shows what happened to a ticket as one timeline, oldest first: each change of status, the start and end of each run, and events such as a merge, a forced accept or a title change. Each line has the time and a sentence.
+- `dg agents install <agent>` installs the connector of a known agent (`claude` or `codex`) into the connectors directory of `dg`. Add `--dry-run` to see the npm command without running it.
+
+### Changed
+
+- `dg ticket merge` now merges when your checkout has uncommitted changes in files that the ticket's branch doesn't touch, the same as `git merge` does. Your changes stay in place. It still refuses when a file you changed is also changed by the branch, and it names those files.
+- When `dg ticket merge` refuses because of uncommitted changes, the message now says that the changes are in the checkout of your project, not in "the worktree". Tools that read the error code get `checkout_dirty` for this refusal; `worktree_dirty` now means only the worktree of the ticket.
+
+### Fixed
+
+- `dg` now refuses a Git older than 2.38 with a message that names the version it found and the version it needs. It checks when you add a project, before a run starts, and before `dg ticket finish` and `dg ticket merge`. Before, an old Git let the agent do the work and then failed at the end with `fatal: unknown rev --write-tree`.
+
 ## v0.2.2 - 2026-12-03
 
 ### Fixed
