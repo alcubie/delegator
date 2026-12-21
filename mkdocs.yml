@@ -21,6 +21,7 @@ nav:
       - agents:
           - Overview: reference/dg_agents.md
           - add: reference/dg_agents_add.md
+          - install: reference/dg_agents_install.md
           - models: reference/dg_agents_models.md
       - config:
           - Overview: reference/dg_config.md
