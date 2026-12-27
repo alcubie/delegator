@@ -8,6 +8,11 @@ behaves differently. Don't name the function that changed.
 
 # Changelog
 
+## v0.4.0 - 2026-12-27
+
+### Added
+- Built-in support for the Antigravity CLI (`agy acp`) as the `antigravity` agent, including terminal resume via `agy --resume {session}`. An existing custom `antigravity` agent configuration is replaced by the built-in definition.
+
 ## v0.3.0 - 2026-12-21
 
 ### Added
