@@ -195,6 +195,7 @@ var builtInArgv = map[string]string{
 	"gemini": `["gemini","--experimental-acp"]`, "opencode": `["opencode","acp"]`,
 	"goose": `["goose","acp"]`, "github-copilot": `["copilot","--acp"]`,
 	"cursor": `["agent","acp"]`, "pi": `["pi-acp"]`,
+	"antigravity": `["agy","acp"]`,
 }
 
 func agentFamily(name, argv string) *string {

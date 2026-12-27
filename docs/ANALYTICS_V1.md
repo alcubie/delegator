@@ -133,7 +133,7 @@ malformed recognized values reject the whole batch. No mandatory fractional
 timestamp precision, full agent zero-vector, or schema version bump for additions.
 
 Agent families are `claude`, `codex`, `gemini`, `opencode`, `goose`,
-`github-copilot`, `cursor`, `pi`, and `custom`. Client normalization must establish
+`github-copilot`, `cursor`, `pi`, `antigravity`, and `custom`. Client normalization must establish
 a known built-in configuration locally, not trust a user-editable registry name
 alone. Unknown or modified entries fall back to `custom`. The collector drops
 unrecognized family keys. No registry names, argv, executable paths, prompts,

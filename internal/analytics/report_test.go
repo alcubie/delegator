@@ -197,6 +197,26 @@ func TestBuildDailyConsentCursorAndRetentionBoundaries(t *testing.T) {
 	}
 }
 
+func TestAgentFamilyNormalizesAntigravity(t *testing.T) {
+	tests := []struct {
+		name string
+		argv string
+		want string
+	}{
+		{"antigravity", `["agy","acp"]`, "antigravity"},
+		{"antigravity", `["agy","acp","--secret-option"]`, "custom"},
+	}
+	for _, tt := range tests {
+		got := agentFamily(tt.name, tt.argv)
+		if got == nil {
+			t.Fatalf("agentFamily(%q, %q) = nil, want %q", tt.name, tt.argv, tt.want)
+		}
+		if *got != tt.want {
+			t.Errorf("agentFamily(%q, %q) = %q, want %q", tt.name, tt.argv, *got, tt.want)
+		}
+	}
+}
+
 func reportDates(reports []DailyReport) []string {
 	out := make([]string, len(reports))
 	for i := range reports {
