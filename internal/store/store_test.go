@@ -1088,8 +1088,9 @@ func TestAntigravityMigrationOverwritesCustomRow(t *testing.T) {
 	dataDir := t.TempDir()
 	databaseAtVersion(t, dataDir, 17)
 	db := openRaw(t, dataDir)
-	if _, err := db.Exec(
-		`INSERT INTO agents (name, argv, resume_argv, install_hint) VALUES ('antigravity', '["my-agy"]', '["my-agy","continue","{session}"]', 'custom hint')`,
+	if _, err := db.Exec(`
+		INSERT INTO agents (name, argv, resume_argv, install_hint)
+		VALUES ('antigravity', '["my-agy"]', '["my-agy","continue","{session}"]', 'custom hint')`,
 	); err != nil {
 		t.Fatal(err)
 	}

@@ -38,7 +38,12 @@ var migrations = []string{
 
 const antigravityAgentSchema = `
 INSERT INTO agents (name, argv, resume_argv, install_hint)
-VALUES ('antigravity', '["agy","acp"]', '["agy","--resume","{session}"]', 'Install Antigravity CLI so "agy acp" is available on PATH')
+VALUES (
+  'antigravity',
+  '["agy","acp"]',
+  '["agy","--resume","{session}"]',
+  'Install Antigravity CLI so "agy acp" is available on PATH'
+)
 ON CONFLICT(name) DO UPDATE SET
   argv = excluded.argv,
   resume_argv = excluded.resume_argv,
