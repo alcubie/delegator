@@ -506,3 +506,15 @@ func TestIntegrationPiTakesASessionFromStartToTheTerminal(t *testing.T) {
 		resumeAndRecall(t, "pi", repo, id, "-p")
 	})
 }
+
+// TestIntegrationAntigravityTakesASessionFromStartToTheTerminal verifies
+// Antigravity CLI 1.6.4 with [agy acp], then extends the registry's
+// [agy --resume {session}] command with its non-interactive print flag.
+func TestIntegrationAntigravityTakesASessionFromStartToTheTerminal(t *testing.T) {
+	verifyAgent(t, "antigravity", func(t *testing.T, events []Event) {
+		asked := permissions(events)
+		t.Logf("antigravity asked delegator to answer %d permissions: %v", len(asked), asked)
+	}, func(t *testing.T, repo, id string) {
+		resumeAndRecall(t, "antigravity", repo, id, "-p")
+	})
+}
