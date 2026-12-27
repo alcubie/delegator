@@ -33,7 +33,17 @@ var migrations = []string{
 	instanceKeySchema,
 	landedSchema,
 	ticketEventsSchema,
+	antigravityAgentSchema,
 }
+
+const antigravityAgentSchema = `
+INSERT INTO agents (name, argv, resume_argv, install_hint)
+VALUES ('antigravity', '["agy","acp"]', '["agy","--resume","{session}"]', 'Install Antigravity CLI so "agy acp" is available on PATH')
+ON CONFLICT(name) DO UPDATE SET
+  argv = excluded.argv,
+  resume_argv = excluded.resume_argv,
+  install_hint = excluded.install_hint;
+`
 
 const ticketEventsSchema = `
 CREATE TABLE ticket_events (

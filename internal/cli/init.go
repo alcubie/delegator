@@ -144,6 +144,8 @@ func installableAdapter(agent store.Agent) (adapterSpec, bool) {
 
 func displayAgentName(name string) string {
 	switch name {
+	case "antigravity":
+		return "Antigravity"
 	case "claude":
 		return "Claude"
 	case "codex":

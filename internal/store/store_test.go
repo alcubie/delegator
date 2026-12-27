@@ -505,9 +505,22 @@ func TestOpenSeedsTheBuiltInAgents(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"claude", "codex", "cursor", "gemini", "github-copilot", "goose", "opencode", "pi"}
+	want := []string{"antigravity", "claude", "codex", "cursor", "gemini", "github-copilot", "goose", "opencode", "pi"}
 	if !slices.Equal(got, want) {
 		t.Errorf("seeded agents = %v, want %v", got, want)
+	}
+	antigravity, err := s.Agent("antigravity")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"agy", "acp"}; !slices.Equal(antigravity.Argv, want) {
+		t.Errorf("antigravity argv = %v, want %v", antigravity.Argv, want)
+	}
+	if want := []string{"agy", "--resume", "{session}"}; !slices.Equal(antigravity.Resume, want) {
+		t.Errorf("antigravity resume argv = %v, want %v", antigravity.Resume, want)
+	}
+	if want := `Install Antigravity CLI so "agy acp" is available on PATH`; antigravity.InstallHint != want {
+		t.Errorf("antigravity install hint = %q, want %q", antigravity.InstallHint, want)
 	}
 	opencode, err := s.Agent("opencode")
 	if err != nil {
@@ -1068,6 +1081,40 @@ func TestCodexResumeMigrationsPreserveCustomCommands(t *testing.T) {
 				t.Errorf("resume argv = %v, want %v", agent.Resume, tc.want)
 			}
 		})
+	}
+}
+
+func TestAntigravityMigrationOverwritesCustomRow(t *testing.T) {
+	dataDir := t.TempDir()
+	databaseAtVersion(t, dataDir, 17)
+	db := openRaw(t, dataDir)
+	if _, err := db.Exec(
+		`INSERT INTO agents (name, argv, resume_argv, install_hint) VALUES ('antigravity', '["my-agy"]', '["my-agy","continue","{session}"]', 'custom hint')`,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	migrated, err := Open(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer migrated.Close()
+
+	agent, err := migrated.Agent("antigravity")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"agy", "acp"}; !slices.Equal(agent.Argv, want) {
+		t.Errorf("antigravity argv = %v, want %v", agent.Argv, want)
+	}
+	if want := []string{"agy", "--resume", "{session}"}; !slices.Equal(agent.Resume, want) {
+		t.Errorf("antigravity resume argv = %v, want %v", agent.Resume, want)
+	}
+	if want := `Install Antigravity CLI so "agy acp" is available on PATH`; agent.InstallHint != want {
+		t.Errorf("antigravity install hint = %q, want %q", agent.InstallHint, want)
 	}
 }
 
