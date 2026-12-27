@@ -21,7 +21,7 @@ GORELEASER := "go run github.com/goreleaser/goreleaser/v2@" + GORELEASER_VERSION
 SNAPSHOT_VERSION := "0.0.0-snapshot-" + `git rev-parse --short=7 HEAD`
 VALIDATION_VERSION := "0.0.0-validate"
 INTEGRATION_ARGS := ""
-RELEASE_NOTES_AGENT := "claude -p"
+RELEASE_NOTES_AGENT := ""
 RELEASE_NOTES_SYNC_ARGS := ""
 
 default:
@@ -64,8 +64,8 @@ release-test:
 changelog-section tag:
     python3 scripts/changelog-section.py "{{ tag }}"
 
-# Draft the CHANGELOG.md section of an untagged version with an agent. Set
-# RELEASE_NOTES_AGENT to use another agent CLI that reads a prompt on stdin.
+# Draft the CHANGELOG.md section of an untagged version with an agent. Prompts
+# for the command when RELEASE_NOTES_AGENT is empty.
 release-notes tag: (_check-tag-argument "release-notes" tag)
     python3 scripts/release-notes.py "{{ tag }}" --agent "{{ RELEASE_NOTES_AGENT }}"
 

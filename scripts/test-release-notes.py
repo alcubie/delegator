@@ -118,6 +118,21 @@ class CommandTests(RepoCase):
         self.assertRegex(changelog.read_text(),
                          r"# Changelog\n\n## v0\.2\.0 - \d{4}-\d\d-\d\d\n\n### Added\n\n- Stub entry\.\n")
 
+    def test_resolve_agent_prompts_when_empty(self):
+        with unittest.mock.patch.object(sys.stdin, "isatty", return_value=True), \
+                unittest.mock.patch("builtins.input", return_value="custom-agent -p"):
+            self.assertEqual(MODULE.resolve_agent(""), "custom-agent -p")
+
+    def test_resolve_agent_uses_default_on_blank_input(self):
+        with unittest.mock.patch.object(sys.stdin, "isatty", return_value=True), \
+                unittest.mock.patch("builtins.input", return_value=""):
+            self.assertEqual(MODULE.resolve_agent(""), MODULE.DEFAULT_AGENT)
+
+    def test_resolve_agent_fails_when_non_interactive_and_empty(self):
+        with unittest.mock.patch.object(sys.stdin, "isatty", return_value=False):
+            with self.assertRaises(RuntimeError):
+                MODULE.resolve_agent("")
+
 
 if __name__ == "__main__":
     unittest.main()

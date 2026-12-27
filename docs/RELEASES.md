@@ -39,8 +39,9 @@ for the settings above.
 
 Before you publish, draft the changelog section on `main`. Run
 `just release-notes <tag>`, edit the section in `CHANGELOG.md`, and commit it.
-The recipe refuses when the file already has a section for the tag. It uses
-`claude -p` by default. Set `RELEASE_NOTES_AGENT` to use another agent CLI.
+The recipe refuses when the file already has a section for the tag. It prompts
+for the agent command (defaulting to `claude -p`). Set `RELEASE_NOTES_AGENT` to
+skip the prompt and use a specific agent CLI that reads a prompt on stdin.
 
 Then run `just release-publish` from a clean checkout of `main` whose `HEAD` equals
 `origin/main`:

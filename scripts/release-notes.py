@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CHANGELOG = ROOT / "CHANGELOG.md"
 PROMPT = Path(__file__).resolve().parent / "release-notes-prompt.md"
+DEFAULT_AGENT = "claude -p"
 STABLE_TAG = re.compile(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 HEADING = re.compile(r"## (\S+)(?: - .*)?")
 RECORD = "\x1e"
@@ -64,10 +65,22 @@ def draft(agent, previous):
     return result.stdout
 
 
+def resolve_agent(agent):
+    if agent and agent.strip():
+        return agent.strip()
+    if not sys.stdin.isatty():
+        raise RuntimeError("No agent command provided. Set RELEASE_NOTES_AGENT or pass --agent.")
+    try:
+        answer = input(f"Agent command (reads prompt on stdin) [{DEFAULT_AGENT}]: ").strip()
+    except EOFError:
+        raise RuntimeError("No agent command provided.") from None
+    return answer or DEFAULT_AGENT
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tag")
-    parser.add_argument("--agent", required=True,
+    parser.add_argument("--agent", default="",
                         help="command that reads the prompt on stdin and prints the section")
     args = parser.parse_args(argv[1:])
     try:
@@ -75,7 +88,8 @@ def main(argv):
         if has_section(text, args.tag):
             sys.exit(f"CHANGELOG.md already has a section for {args.tag}. "
                      "Edit it by hand, or delete it to draft it again.")
-        body = draft(args.agent, previous_tag())
+        agent = resolve_agent(args.agent)
+        body = draft(agent, previous_tag())
         today = datetime.date.today().isoformat()
         CHANGELOG.write_text(insert(text, args.tag, today, body), encoding="utf-8")
     except (LookupError, RuntimeError, OSError, subprocess.CalledProcessError) as error:
