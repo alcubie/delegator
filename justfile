@@ -34,7 +34,9 @@ build:
 install:
     go install -ldflags "{{ LDFLAGS }}" ./cmd/dg
     @command -v goenv >/dev/null && goenv rehash || true
-    @echo "dg is at $(command -v dg || echo '(not on the PATH)')"
+    @dir=$(go env GOBIN); dir=${dir:-$(go env GOPATH | cut -d: -f1)/bin}; \
+    echo "dg was installed to $dir/dg"; \
+    command -v dg >/dev/null || echo "$dir is not on your PATH. Add it to run dg by name."
 
 install-test:
     ./scripts/test-install.sh
