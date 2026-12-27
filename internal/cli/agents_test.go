@@ -67,11 +67,17 @@ func agentArgv(t *testing.T, row map[string]any) []string {
 	return argv
 }
 
+func isolateAgentPath(t *testing.T, bin string) {
+	t.Helper()
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("PATH", bin)
+}
+
 func TestAgentsListsAvailableAgentsAndTheirCapabilities(t *testing.T) {
 	dataDir := t.TempDir()
 	bin := t.TempDir()
 	executable(t, bin, "codex-acp")
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 	if _, err := runIn(t, dataDir, t.TempDir(), "config", "set", "default_agent", "codex"); err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +105,7 @@ func TestAgentsDefaultMarkerFollowsConfigChanges(t *testing.T) {
 	bin := t.TempDir()
 	executable(t, bin, "codex-acp")
 	executable(t, bin, "gemini")
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 
 	for _, name := range []string{"codex", "gemini"} {
 		if _, err := runIn(t, dataDir, t.TempDir(), "config", "set", "default_agent", name); err != nil {
@@ -126,7 +132,7 @@ func TestAgentsDefaultMarkerFollowsConfigChanges(t *testing.T) {
 
 func TestAgentsAllIncludesMissingAgentAndItsHint(t *testing.T) {
 	dataDir := t.TempDir()
-	t.Setenv("PATH", t.TempDir())
+	isolateAgentPath(t, t.TempDir())
 	out, err := runIn(t, dataDir, t.TempDir(), "agents", "--all")
 	if err != nil {
 		t.Fatal(err)
@@ -142,7 +148,7 @@ func TestAgentsDoesNotShowHintForAvailableAgent(t *testing.T) {
 	dataDir := t.TempDir()
 	bin := t.TempDir()
 	executable(t, bin, "opencode")
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 	out, err := runIn(t, dataDir, t.TempDir(), "agents", "--all")
 	if err != nil {
 		t.Fatal(err)
@@ -156,7 +162,7 @@ func TestAgentsResultHoldsEveryRegisteredAgentAndWhetherItIsFound(t *testing.T) 
 	dataDir := t.TempDir()
 	bin := t.TempDir()
 	executable(t, bin, "codex-acp")
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 
 	result := agentsResult(t, dataDir, t.TempDir(), "{}")
 	agents, err := testfix.OpenStore(t, dataDir).Agents()
@@ -183,7 +189,7 @@ func TestAgentsResultHoldsEveryRegisteredAgentAndWhetherItIsFound(t *testing.T) 
 func TestAgentsResultNamesTheMissingAdapterOfAnInstalledCLI(t *testing.T) {
 	bin := t.TempDir()
 	executable(t, bin, "claude")
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 
 	byName := map[string]map[string]any{}
 	for _, value := range agentsResult(t, t.TempDir(), t.TempDir(), "{}") {
@@ -205,7 +211,7 @@ func TestAgentsResultOmitsTheAdapterOfAFoundCommand(t *testing.T) {
 	bin := t.TempDir()
 	executable(t, bin, "claude")
 	executable(t, bin, "claude-agent-acp")
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 
 	for _, value := range agentsResult(t, t.TempDir(), t.TempDir(), "{}") {
 		row := value.(map[string]any)
@@ -217,7 +223,7 @@ func TestAgentsResultOmitsTheAdapterOfAFoundCommand(t *testing.T) {
 
 func TestAgentsResultKeepsMissingAgentsWithAndWithoutAll(t *testing.T) {
 	dataDir := t.TempDir()
-	t.Setenv("PATH", t.TempDir())
+	isolateAgentPath(t, t.TempDir())
 
 	result := agentsResult(t, dataDir, t.TempDir(), "{}")
 	if len(result) == 0 {
@@ -257,7 +263,7 @@ func TestRPCDiscoverAgentsResultContract(t *testing.T) {
 	dataDir := t.TempDir()
 	bin := t.TempDir()
 	executable(t, bin, "codex-acp")
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 	result := agentsObject(t, dataDir, t.TempDir(), "{}")
 	if err := validator.Validate(result); err != nil {
 		t.Fatalf("agent list does not satisfy the advertised schema: %v", err)

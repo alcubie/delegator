@@ -54,7 +54,7 @@ func TestInitShowsNumberedAgentNamesInTheSelector(t *testing.T) {
 	bin := t.TempDir()
 	executable(t, bin, "goose")
 	executable(t, bin, "opencode")
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 
 	out, err := runInteractiveInit(t, dataDir, "\nn\n", initOptions{}, nil)
 	if err != nil {
@@ -80,7 +80,7 @@ func TestInitSelectsAndPersistsAnAvailableAgent(t *testing.T) {
 	dataDir := t.TempDir()
 	bin := t.TempDir()
 	executable(t, bin, "codex-acp")
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 
 	out, err := runInteractiveInit(t, dataDir, "\nn\n", initOptions{}, nil)
 	if err != nil {
@@ -114,7 +114,7 @@ func TestInitCancellationDoesNotDescribeARun(t *testing.T) {
 	dataDir := t.TempDir()
 	bin := t.TempDir()
 	executable(t, bin, "goose")
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 
 	out, err := runInteractiveInit(t, dataDir, "q\n", initOptions{}, nil)
 	if err != nil {
@@ -133,7 +133,7 @@ func TestInitCancellationDoesNotDescribeARun(t *testing.T) {
 func TestInitWithoutAKnownAgentExplainsHowToRegisterOne(t *testing.T) {
 	dataDir := t.TempDir()
 	bin := t.TempDir()
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 
 	out, err := runInteractiveInit(t, dataDir, "", initOptions{}, nil)
 	if err != nil {
@@ -213,7 +213,7 @@ func TestInitAcceptsAManualPathForADeclinedAdapterInstall(t *testing.T) {
 	bin := t.TempDir()
 	executable(t, bin, "claude")
 	adapter := executable(t, t.TempDir(), "my-claude-acp")
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 
 	out, err := runInteractiveInit(t, dataDir, "1\nn\n"+adapter+"\nn\n", initOptions{}, nil)
 	if err != nil {
@@ -236,7 +236,7 @@ func TestInitRerunStartsOnTheCurrentDefaultAndCanKeepIt(t *testing.T) {
 	bin := t.TempDir()
 	executable(t, bin, "codex-acp")
 	executable(t, bin, "gemini")
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 	if _, err := runIn(t, dataDir, t.TempDir(), "init", "--agent", "codex"); err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +258,7 @@ func TestInitOffATerminalRequiresAnAgentFlag(t *testing.T) {
 	bin := t.TempDir()
 	executable(t, bin, "goose")
 	executable(t, bin, "opencode")
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 
 	out, err := runIn(t, dataDir, t.TempDir(), "init")
 	if err == nil {
@@ -279,7 +279,7 @@ func TestInitOffATerminalSupportsScriptedAgentSelection(t *testing.T) {
 	dataDir := t.TempDir()
 	bin := t.TempDir()
 	executable(t, bin, "codex-acp")
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 
 	out, err := runIn(t, dataDir, t.TempDir(), "init", "--agent", "codex")
 	if err != nil {

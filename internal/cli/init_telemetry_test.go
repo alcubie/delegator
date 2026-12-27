@@ -33,7 +33,7 @@ func TestInitTelemetryPromptSubmissionAndExits(t *testing.T) {
 			dir := t.TempDir()
 			bin := t.TempDir()
 			executable(t, bin, "goose")
-			t.Setenv("PATH", bin)
+			isolateAgentPath(t, bin)
 			out, err := runInteractiveInit(t, dir, "\n"+tt.input, initOptions{}, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -103,7 +103,7 @@ func TestInitTelemetryPersistsBeforeAgentSetupFails(t *testing.T) {
 
 func TestIncompleteInitDoesNotAskToShareUsageData(t *testing.T) {
 	bin := t.TempDir()
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 	dir := t.TempDir()
 	out, err := runInteractiveInit(t, dir, "", initOptions{}, nil)
 	if err != nil || !strings.Contains(out, "No supported Agent") || strings.Contains(out, "share your usage data") {
@@ -118,7 +118,7 @@ func TestIncompleteInitDoesNotAskToShareUsageData(t *testing.T) {
 func TestScriptedInitTelemetryPreservesOrExplicitlyChangesConsent(t *testing.T) {
 	bin := t.TempDir()
 	executable(t, bin, "goose")
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 	for _, initial := range []string{"null", "false", "true"} {
 		for _, flag := range []string{"", "false", "true"} {
 			t.Run(initial+"/flag="+flag, func(t *testing.T) {
@@ -162,7 +162,7 @@ func TestScriptedInitTelemetryPreservesOrExplicitlyChangesConsent(t *testing.T) 
 func TestInitExistingTelemetryConsentDoesNotPromptOrRestart(t *testing.T) {
 	bin := t.TempDir()
 	executable(t, bin, "goose")
-	t.Setenv("PATH", bin)
+	isolateAgentPath(t, bin)
 	for _, choice := range []string{"true", "false"} {
 		t.Run(choice, func(t *testing.T) {
 			dir := t.TempDir()

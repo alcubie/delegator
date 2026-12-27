@@ -254,7 +254,7 @@ func TestConfigSetSelectsAnAvailableCustomDefaultAgent(t *testing.T) {
 
 func TestConfigSetRefusesAMissingAgentExecutableAndKeepsTheDefault(t *testing.T) {
 	dataDir := t.TempDir()
-	t.Setenv("PATH", t.TempDir())
+	isolateAgentPath(t, t.TempDir())
 	command := executable(t, t.TempDir(), "mine-acp")
 	if _, err := runIn(t, dataDir, t.TempDir(), "agents", "add", "mine", "--command", command); err != nil {
 		t.Fatal(err)
