@@ -22,10 +22,10 @@ The live tests record these commands and versions:
 | Claude | `claude-agent-acp` | `claude --resume {session} --model {model}` | `claude-agent-acp` 0.77.0; Claude Code 2.1.273 |
 | Codex | `codex-acp` | `codex resume --sandbox workspace-write --add-dir {project_cache} --model {model} {session}` | `codex-acp` 2.18.0; Codex CLI 0.163.0 |
 | Goose | `goose acp` | `goose session --resume --session-id {session} --model {model}` | Goose 1.64.0 |
-| OpenCode | `opencode acp` | `opencode --session {session}` | OpenCode 1.18.31 |
-| GitHub Copilot | `copilot --acp` | `copilot --resume={session}` | GitHub Copilot CLI 1.0.86 |
+| OpenCode | `opencode acp` | `opencode --session {session}` | OpenCode 2.7.0 |
+| GitHub Copilot | `copilot --acp` | `copilot --resume={session}` | GitHub Copilot CLI 1.0.129 |
 | Cursor | `agent acp` | none | Cursor Agent 2026.09.15-d2fe57e |
-| Pi | `pi-acp` | `pi --session {session}` | Pi 0.85.1; `pi-acp` 0.0.33 |
+| Pi | `pi-acp` | `pi --session {session} --model {model}` | Pi 1.12.0; `pi-acp` 0.0.36 |
 | Antigravity | `agy acp` | `agy --resume {session} --model {model}` | Antigravity CLI 1.6.4 |
 
 Cursor's terminal client did not accept an ACP session ID in the verified
@@ -33,6 +33,11 @@ version, so its test covers ACP start and session load but not `dg ticket chat`.
 Claude, OpenCode, GitHub Copilot, Pi, and Antigravity add supported one-shot
 flags during the terminal assertion. Codex and Goose use a pseudo-terminal
 because their resume commands are interactive.
+
+OpenCode and GitHub Copilot omit `{model}` from their terminal resume commands.
+OpenCode's top-level TUI rejects `--model`, but restores the session's model
+from its session database. GitHub Copilot's ACP server advertises no model
+selector, and `copilot --resume` preserves the session's model natively.
 
 These versions are evidence of a successful test, not a compatibility floor or
 support guarantee. Gemini is present in the built-in registry but has no live

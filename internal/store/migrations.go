@@ -38,7 +38,16 @@ var migrations = []string{
 	claudeModelResumeSchema,
 	codexModelResumeSchema,
 	gooseModelResumeSchema,
+	piModelResumeSchema,
 }
+
+// Update only the stock command so user-customized resume commands are preserved.
+const piModelResumeSchema = `
+UPDATE agents
+SET resume_argv = '["pi","--session","{session}","--model","{model}"]'
+WHERE name = 'pi'
+  AND resume_argv = '["pi","--session","{session}"]';
+`
 
 // Update only the stock command so user-customized resume commands are preserved.
 const gooseModelResumeSchema = `

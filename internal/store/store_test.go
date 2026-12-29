@@ -584,8 +584,9 @@ func TestOpenSeedsTheBuiltInAgents(t *testing.T) {
 	if want := []string{"pi-acp"}; !slices.Equal(pi.Argv, want) {
 		t.Errorf("pi argv = %v, want %v", pi.Argv, want)
 	}
-	if want := []string{"pi", "--session", "{session}"}; !slices.Equal(pi.Resume, want) {
-		t.Errorf("pi resume argv = %v, want %v", pi.Resume, want)
+	wantPi := []string{"pi", "--session", "{session}", "--model", "{model}"}
+	if !slices.Equal(pi.Resume, wantPi) {
+		t.Errorf("pi resume argv = %v, want %v", pi.Resume, wantPi)
 	}
 	if pi.InstallHint == "" {
 		t.Error("pi has no installation hint")
@@ -1272,6 +1273,50 @@ func TestGooseModelResumeMigrationPreservesCustomCommand(t *testing.T) {
 			}
 			defer migrated.Close()
 			agent, err := migrated.Agent("goose")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(agent.Resume, tc.want) {
+				t.Errorf("resume argv = %v, want %v", agent.Resume, tc.want)
+			}
+		})
+	}
+}
+
+func TestPiModelResumeMigrationPreservesCustomCommand(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		old  string
+		want []string
+	}{
+		{
+			name: "stock Pi command",
+			old:  `["pi","--session","{session}"]`,
+			want: []string{"pi", "--session", "{session}", "--model", "{model}"},
+		},
+		{
+			name: "custom command",
+			old:  `["my-pi","continue","{session}"]`,
+			want: []string{"my-pi", "continue", "{session}"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dataDir := t.TempDir()
+			databaseAtVersion(t, dataDir, 22)
+			db := openRaw(t, dataDir)
+			if _, err := db.Exec("UPDATE agents SET resume_argv = ? WHERE name = 'pi'", tc.old); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.Close(); err != nil {
+				t.Fatal(err)
+			}
+
+			migrated, err := Open(dataDir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer migrated.Close()
+			agent, err := migrated.Agent("pi")
 			if err != nil {
 				t.Fatal(err)
 			}
