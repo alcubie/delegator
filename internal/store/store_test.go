@@ -587,6 +587,13 @@ func TestOpenSeedsTheBuiltInAgents(t *testing.T) {
 	if pi.InstallHint == "" {
 		t.Error("pi has no installation hint")
 	}
+	claude, err := s.Agent("claude")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"claude", "--resume", "{session}", "--model", "{model}"}; !slices.Equal(claude.Resume, want) {
+		t.Errorf("claude resume argv = %v, want %v", claude.Resume, want)
+	}
 	for _, name := range []string{"claude", "codex", "gemini"} {
 		agent, err := s.Agent(name)
 		if err != nil {
@@ -1153,6 +1160,50 @@ func TestAntigravityModelResumeMigrationPreservesCustomCommand(t *testing.T) {
 			}
 			defer migrated.Close()
 			agent, err := migrated.Agent("antigravity")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(agent.Resume, tc.want) {
+				t.Errorf("resume argv = %v, want %v", agent.Resume, tc.want)
+			}
+		})
+	}
+}
+
+func TestClaudeModelResumeMigrationPreservesCustomCommand(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		old  string
+		want []string
+	}{
+		{
+			name: "stock Claude command",
+			old:  `["claude","--resume","{session}"]`,
+			want: []string{"claude", "--resume", "{session}", "--model", "{model}"},
+		},
+		{
+			name: "custom command",
+			old:  `["my-claude","continue","{session}"]`,
+			want: []string{"my-claude", "continue", "{session}"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dataDir := t.TempDir()
+			databaseAtVersion(t, dataDir, 19)
+			db := openRaw(t, dataDir)
+			if _, err := db.Exec("UPDATE agents SET resume_argv = ? WHERE name = 'claude'", tc.old); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.Close(); err != nil {
+				t.Fatal(err)
+			}
+
+			migrated, err := Open(dataDir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer migrated.Close()
+			agent, err := migrated.Agent("claude")
 			if err != nil {
 				t.Fatal(err)
 			}

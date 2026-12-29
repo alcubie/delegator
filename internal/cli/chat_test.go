@@ -839,7 +839,7 @@ func TestChatRejectsEmptyModelFlag(t *testing.T) {
 
 func TestChatRefusesModelFlagWithoutPlaceholder(t *testing.T) {
 	dataDir := t.TempDir()
-	ticketID, repo, session := chattableTicket(t, dataDir)
+	ticketID, repo, session := chattableTicketWithAgent(t, dataDir, "opencode")
 	s := testfix.OpenStore(t, dataDir)
 	recordRunModel(t, s, ticketID, session, "model-v1")
 	record := useChat(t, "true")
@@ -848,7 +848,7 @@ func TestChatRefusesModelFlagWithoutPlaceholder(t *testing.T) {
 	if err == nil {
 		t.Fatal("dg chat accepted --model for an agent without {model} in resume_argv")
 	}
-	if !strings.Contains(err.Error(), "claude") || !strings.Contains(err.Error(), "--model") {
+	if !strings.Contains(err.Error(), "opencode") || !strings.Contains(err.Error(), "--model") {
 		t.Errorf("error = %q, want agent name and --model in it", err)
 	}
 	if record.argv != nil {

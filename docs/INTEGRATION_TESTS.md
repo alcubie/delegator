@@ -19,7 +19,7 @@ The live tests record these commands and versions:
 
 | Agent | ACP launch command | Terminal resume command | Verified versions |
 | --- | --- | --- | --- |
-| Claude | `claude-agent-acp` | `claude --resume {session}` | `claude-agent-acp` 0.77.0; Claude Code 2.1.273 |
+| Claude | `claude-agent-acp` | `claude --resume {session} --model {model}` | `claude-agent-acp` 0.77.0; Claude Code 2.1.273 |
 | Codex | `codex-acp` | `codex resume {session}` | `codex-acp` 1.11.0; Codex CLI 0.155.0 |
 | Goose | `goose acp` | `goose session --resume --session-id {session}` | Goose 1.50.1 |
 | OpenCode | `opencode acp` | `opencode --session {session}` | OpenCode 1.18.31 |
