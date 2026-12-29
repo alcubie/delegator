@@ -26,9 +26,11 @@ derive the shape of the repository by reading it.
 - `internal/testfix` holds the fixtures that more than one package's tests need.
 
 `just check` runs the formatter, vet, staticcheck, `lll` (120 characters per Go
-line) and the coverage floor, and the pre-commit hook runs it. `just test` alone is faster while you work.
-`just integration` drives a real agent and costs money, so it is not in
-`just check`.
+line), the coverage floor, docs, installer, and release tests.
+`.githooks/pre-commit` runs `just pre-commit` (fast scoped checks),
+`.githooks/pre-push` runs `just check`, and `git config core.hooksPath .githooks`
+enables them. `just test` alone is faster while you work. `just integration`
+drives a real agent and costs money, so it is not in `just check`.
 
 Keep this section at the level of a directory. A section that named files
 would be wrong the first time a file was added, and an agent that trusts a

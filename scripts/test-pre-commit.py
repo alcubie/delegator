@@ -1,5 +1,6 @@
-"""Tests for scripts/pre-commit.sh. Standard library only."""
+"""Tests for scripts/pre-commit.sh and .githooks/. Standard library only."""
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -9,6 +10,7 @@ import tempfile
 import unittest
 
 SCRIPT = Path(__file__).resolve().parent / "pre-commit.sh"
+HOOKS_DIR = Path(__file__).resolve().parent.parent / ".githooks"
 FAST_CHECKS = {
     "archivecheck",
     "fmtcheck",
@@ -229,6 +231,83 @@ esac
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("FAIL docs-check (exit 1)", result.stderr)
             self.assertIn("boom from docs-check", result.stderr)
+
+
+class GitHooksTests(unittest.TestCase):
+    def run_hook(
+        self,
+        hook_name: str,
+        extra_env: dict[str, str] | None = None,
+        exit_code: int = 0,
+    ) -> tuple[subprocess.CompletedProcess, dict[str, object]]:
+        hook = HOOKS_DIR / hook_name
+        self.assertTrue(hook.is_file(), f"missing hook: {hook}")
+        mode = hook.stat().st_mode
+        self.assertTrue(mode & stat.S_IXUSR, f"hook is not executable: {hook}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            record = root / "record.json"
+            make_executable(
+                bin_dir / "just",
+                """#!/usr/bin/env python3
+import json, os, sys
+with open(os.environ["TEST_HOOK_RECORD"], "w", encoding="utf-8") as f:
+    json.dump({"args": sys.argv[1:], "env": dict(os.environ)}, f)
+sys.exit(int(os.environ.get("TEST_HOOK_EXIT", "0")))
+""",
+            )
+            env = dict(os.environ)
+            env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
+            env["TEST_HOOK_RECORD"] = str(record)
+            env["TEST_HOOK_EXIT"] = str(exit_code)
+            if extra_env:
+                env.update(extra_env)
+
+            result = subprocess.run(
+                [str(hook)],
+                cwd=HOOKS_DIR.parent,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            data = json.loads(record.read_text(encoding="utf-8"))
+            return result, data
+
+    def test_hooks_invoke_expected_recipes_and_drop_local_git_env(self):
+        local_vars_out = subprocess.run(
+            ["git", "rev-parse", "--local-env-vars"],
+            cwd=HOOKS_DIR.parent,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        local_vars = [line.strip() for line in local_vars_out.splitlines() if line.strip()]
+        self.assertIn("GIT_DIR", local_vars)
+
+        injected = {var: f"/fake/{var}" for var in local_vars}
+        injected["NON_GIT_SENTINEL"] = "keep-me"
+
+        for hook_name, expected_recipe in (
+            ("pre-commit", "pre-commit"),
+            ("pre-push", "check"),
+        ):
+            with self.subTest(hook=hook_name):
+                result, data = self.run_hook(hook_name, extra_env=injected)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(data["args"], [expected_recipe])
+                seen_env = data["env"]
+                leaked = sorted(var for var in local_vars if var in seen_env)
+                self.assertEqual(leaked, [], f"{hook_name} leaked git env vars: {leaked}")
+                self.assertEqual(seen_env.get("NON_GIT_SENTINEL"), "keep-me")
+
+    def test_hooks_propagate_just_failure(self):
+        for hook_name in ("pre-commit", "pre-push"):
+            with self.subTest(hook=hook_name):
+                result, _ = self.run_hook(hook_name, exit_code=7)
+                self.assertEqual(result.returncode, 7)
 
 
 if __name__ == "__main__":
