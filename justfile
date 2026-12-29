@@ -307,8 +307,11 @@ coverhtml: cover
     go tool cover -html=coverage.out -o coverage.html
     @echo "open coverage.html"
 
-check: install-test archivecheck fmtcheck vet lint linelength covercheck docs-check analytics-contract-check release-test changelog-test
-    python3 scripts/test-integration-output.py
+pre-commit:
+    ./scripts/pre-commit.sh
+
+check:
+    ./scripts/check.sh
 
 clean:
     rm -f {{ BIN }} coverage.out coverage.html
