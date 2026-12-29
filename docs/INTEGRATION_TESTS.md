@@ -26,7 +26,7 @@ The live tests record these commands and versions:
 | GitHub Copilot | `copilot --acp` | `copilot --resume={session}` | GitHub Copilot CLI 1.0.86 |
 | Cursor | `agent acp` | none | Cursor Agent 2026.09.15-d2fe57e |
 | Pi | `pi-acp` | `pi --session {session}` | Pi 0.85.1; `pi-acp` 0.0.33 |
-| Antigravity | `agy acp` | `agy --resume {session}` | Antigravity CLI 1.6.4 |
+| Antigravity | `agy acp` | `agy --resume {session} --model {model}` | Antigravity CLI 1.6.4 |
 
 Cursor's terminal client did not accept an ACP session ID in the verified
 version, so its test covers ACP start and session load but not `dg ticket chat`.

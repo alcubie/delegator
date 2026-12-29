@@ -516,7 +516,7 @@ func TestOpenSeedsTheBuiltInAgents(t *testing.T) {
 	if want := []string{"agy", "acp"}; !slices.Equal(antigravity.Argv, want) {
 		t.Errorf("antigravity argv = %v, want %v", antigravity.Argv, want)
 	}
-	if want := []string{"agy", "--resume", "{session}"}; !slices.Equal(antigravity.Resume, want) {
+	if want := []string{"agy", "--resume", "{session}", "--model", "{model}"}; !slices.Equal(antigravity.Resume, want) {
 		t.Errorf("antigravity resume argv = %v, want %v", antigravity.Resume, want)
 	}
 	if want := `Install Antigravity CLI so "agy acp" is available on PATH`; antigravity.InstallHint != want {
@@ -1111,11 +1111,55 @@ func TestAntigravityMigrationOverwritesCustomRow(t *testing.T) {
 	if want := []string{"agy", "acp"}; !slices.Equal(agent.Argv, want) {
 		t.Errorf("antigravity argv = %v, want %v", agent.Argv, want)
 	}
-	if want := []string{"agy", "--resume", "{session}"}; !slices.Equal(agent.Resume, want) {
+	if want := []string{"agy", "--resume", "{session}", "--model", "{model}"}; !slices.Equal(agent.Resume, want) {
 		t.Errorf("antigravity resume argv = %v, want %v", agent.Resume, want)
 	}
 	if want := `Install Antigravity CLI so "agy acp" is available on PATH`; agent.InstallHint != want {
 		t.Errorf("antigravity install hint = %q, want %q", agent.InstallHint, want)
+	}
+}
+
+func TestAntigravityModelResumeMigrationPreservesCustomCommand(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		old  string
+		want []string
+	}{
+		{
+			name: "stock Antigravity command",
+			old:  `["agy","--resume","{session}"]`,
+			want: []string{"agy", "--resume", "{session}", "--model", "{model}"},
+		},
+		{
+			name: "custom command",
+			old:  `["my-agy","continue","{session}"]`,
+			want: []string{"my-agy", "continue", "{session}"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dataDir := t.TempDir()
+			databaseAtVersion(t, dataDir, 18)
+			db := openRaw(t, dataDir)
+			if _, err := db.Exec("UPDATE agents SET resume_argv = ? WHERE name = 'antigravity'", tc.old); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.Close(); err != nil {
+				t.Fatal(err)
+			}
+
+			migrated, err := Open(dataDir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer migrated.Close()
+			agent, err := migrated.Agent("antigravity")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(agent.Resume, tc.want) {
+				t.Errorf("resume argv = %v, want %v", agent.Resume, tc.want)
+			}
+		})
 	}
 }
 

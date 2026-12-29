@@ -34,7 +34,15 @@ var migrations = []string{
 	landedSchema,
 	ticketEventsSchema,
 	antigravityAgentSchema,
+	antigravityModelResumeSchema,
 }
+
+// Update only the stock command so user-customized resume commands are preserved.
+const antigravityModelResumeSchema = `
+UPDATE agents
+SET resume_argv = '["agy","--resume","{session}","--model","{model}"]'
+WHERE name = 'antigravity' AND resume_argv = '["agy","--resume","{session}"]';
+`
 
 const antigravityAgentSchema = `
 INSERT INTO agents (name, argv, resume_argv, install_hint)
