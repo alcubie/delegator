@@ -594,6 +594,17 @@ func TestOpenSeedsTheBuiltInAgents(t *testing.T) {
 	if want := []string{"claude", "--resume", "{session}", "--model", "{model}"}; !slices.Equal(claude.Resume, want) {
 		t.Errorf("claude resume argv = %v, want %v", claude.Resume, want)
 	}
+	codex, err := s.Agent("codex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantCodex := []string{
+		"codex", "resume", "--sandbox", "workspace-write",
+		"--add-dir", "{project_cache}", "--model", "{model}", "{session}",
+	}
+	if !slices.Equal(codex.Resume, wantCodex) {
+		t.Errorf("codex resume argv = %v, want %v", codex.Resume, wantCodex)
+	}
 	for _, name := range []string{"claude", "codex", "gemini"} {
 		agent, err := s.Agent(name)
 		if err != nil {
@@ -1041,6 +1052,10 @@ func TestOpenAppliesANewStepToAnOldDatabase(t *testing.T) {
 }
 
 func TestCodexResumeMigrationsPreserveCustomCommands(t *testing.T) {
+	wantStock := []string{
+		"codex", "resume", "--sandbox", "workspace-write",
+		"--add-dir", "{project_cache}", "--model", "{model}", "{session}",
+	}
 	for _, tc := range []struct {
 		name    string
 		version int
@@ -1051,13 +1066,19 @@ func TestCodexResumeMigrationsPreserveCustomCommands(t *testing.T) {
 			name:    "stock Codex command",
 			version: 5,
 			old:     `["codex","resume","{session}"]`,
-			want:    []string{"codex", "resume", "--sandbox", "workspace-write", "--add-dir", "{project_cache}", "{session}"},
+			want:    wantStock,
 		},
 		{
 			name:    "stock command with cache",
 			version: 6,
 			old:     `["codex","resume","--add-dir","{project_cache}","{session}"]`,
-			want:    []string{"codex", "resume", "--sandbox", "workspace-write", "--add-dir", "{project_cache}", "{session}"},
+			want:    wantStock,
+		},
+		{
+			name:    "stock command with workspace-write",
+			version: 20,
+			old:     `["codex","resume","--sandbox","workspace-write","--add-dir","{project_cache}","{session}"]`,
+			want:    wantStock,
 		},
 		{
 			name:    "custom command",
