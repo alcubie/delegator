@@ -542,8 +542,11 @@ func TestOpenSeedsTheBuiltInAgents(t *testing.T) {
 	if want := []string{"goose", "acp"}; !slices.Equal(goose.Argv, want) {
 		t.Errorf("goose argv = %v, want %v", goose.Argv, want)
 	}
-	if want := []string{"goose", "session", "--resume", "--session-id", "{session}"}; !slices.Equal(goose.Resume, want) {
-		t.Errorf("goose resume argv = %v, want %v", goose.Resume, want)
+	wantGoose := []string{
+		"goose", "session", "--resume", "--session-id", "{session}", "--model", "{model}",
+	}
+	if !slices.Equal(goose.Resume, wantGoose) {
+		t.Errorf("goose resume argv = %v, want %v", goose.Resume, wantGoose)
 	}
 	if goose.InstallHint == "" {
 		t.Error("goose has no installation hint")
@@ -1225,6 +1228,50 @@ func TestClaudeModelResumeMigrationPreservesCustomCommand(t *testing.T) {
 			}
 			defer migrated.Close()
 			agent, err := migrated.Agent("claude")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(agent.Resume, tc.want) {
+				t.Errorf("resume argv = %v, want %v", agent.Resume, tc.want)
+			}
+		})
+	}
+}
+
+func TestGooseModelResumeMigrationPreservesCustomCommand(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		old  string
+		want []string
+	}{
+		{
+			name: "stock Goose command",
+			old:  `["goose","session","--resume","--session-id","{session}"]`,
+			want: []string{"goose", "session", "--resume", "--session-id", "{session}", "--model", "{model}"},
+		},
+		{
+			name: "custom command",
+			old:  `["my-goose","continue","{session}"]`,
+			want: []string{"my-goose", "continue", "{session}"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dataDir := t.TempDir()
+			databaseAtVersion(t, dataDir, 21)
+			db := openRaw(t, dataDir)
+			if _, err := db.Exec("UPDATE agents SET resume_argv = ? WHERE name = 'goose'", tc.old); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.Close(); err != nil {
+				t.Fatal(err)
+			}
+
+			migrated, err := Open(dataDir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer migrated.Close()
+			agent, err := migrated.Agent("goose")
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -21,7 +21,7 @@ The live tests record these commands and versions:
 | --- | --- | --- | --- |
 | Claude | `claude-agent-acp` | `claude --resume {session} --model {model}` | `claude-agent-acp` 0.77.0; Claude Code 2.1.273 |
 | Codex | `codex-acp` | `codex resume --sandbox workspace-write --add-dir {project_cache} --model {model} {session}` | `codex-acp` 2.18.0; Codex CLI 0.163.0 |
-| Goose | `goose acp` | `goose session --resume --session-id {session}` | Goose 1.50.1 |
+| Goose | `goose acp` | `goose session --resume --session-id {session} --model {model}` | Goose 1.64.0 |
 | OpenCode | `opencode acp` | `opencode --session {session}` | OpenCode 1.18.31 |
 | GitHub Copilot | `copilot --acp` | `copilot --resume={session}` | GitHub Copilot CLI 1.0.86 |
 | Cursor | `agent acp` | none | Cursor Agent 2026.09.15-d2fe57e |

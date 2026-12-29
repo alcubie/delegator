@@ -37,7 +37,16 @@ var migrations = []string{
 	antigravityModelResumeSchema,
 	claudeModelResumeSchema,
 	codexModelResumeSchema,
+	gooseModelResumeSchema,
 }
+
+// Update only the stock command so user-customized resume commands are preserved.
+const gooseModelResumeSchema = `
+UPDATE agents
+SET resume_argv = '["goose","session","--resume","--session-id","{session}","--model","{model}"]'
+WHERE name = 'goose'
+  AND resume_argv = '["goose","session","--resume","--session-id","{session}"]';
+`
 
 // Update only the stock command so user-customized resume commands are preserved.
 const codexModelResumeSchema = `
