@@ -18,6 +18,7 @@ dg ticket chat [id] [flags]
 
 ```
   dg ticket chat 42
+  dg ticket chat 42 --model model-v2
   dg ticket chat
   dg ticket chat --project ../api
 ```
@@ -26,6 +27,7 @@ dg ticket chat [id] [flags]
 
 ```
   -h, --help             help for chat
+      --model string     model ID to use when resuming the session
       --project string   select the project whose first ready ticket to continue when ID is omitted (default: current working directory)
 ```
 

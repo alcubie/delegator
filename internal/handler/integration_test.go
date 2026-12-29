@@ -102,9 +102,9 @@ func said(events []Event) string {
 }
 
 // writeAndCommit asks the agent to edit and commit, verifies both results,
-// and returns the session ID and events for subsequent load and permission
-// checks.
-func writeAndCommit(t *testing.T, name string, argv []string, repo string) (string, []Event) {
+// and returns the session ID, reported model, and events for subsequent load
+// and permission checks.
+func writeAndCommit(t *testing.T, name string, argv []string, repo string) (string, string, []Event) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), integrationTurn)
 	defer cancel()
@@ -126,12 +126,12 @@ func writeAndCommit(t *testing.T, name string, argv []string, repo string) (stri
 	if got := testfix.GitOut(t, repo, "show", "HEAD:"+integrationFile); !strings.Contains(got, integrationWord) {
 		t.Errorf("the commit holds %q, and the file was to hold %q", got, integrationWord)
 	}
-	return s.ID(), events
+	return s.ID(), s.Model(), events
 }
 
 // loadAndAsk resumes the session, verifies history replay, and returns its
-// answer to a new question.
-func loadAndAsk(t *testing.T, name string, argv []string, repo, id, question string) string {
+// answer to a new question along with the model reported on reload.
+func loadAndAsk(t *testing.T, name string, argv []string, repo, id, question string) (string, string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), integrationTurn)
 	defer cancel()
@@ -147,21 +147,24 @@ func loadAndAsk(t *testing.T, name string, argv []string, repo, id, question str
 	if !slices.ContainsFunc(events, func(e Event) bool { return e.Replay }) {
 		t.Errorf("the loaded session replayed nothing, and session %s has a turn behind it", id)
 	}
-	return said(events)
+	return said(events), s.Model()
 }
 
 // driveASession exercises editing, committing, and session reload, returning
-// the repository, session ID, and initial turn events.
-func driveASession(t *testing.T, name, repo string) (string, []Event) {
+// the session ID, reported model, and initial turn events.
+func driveASession(t *testing.T, name, repo string) (string, string, []Event) {
 	t.Helper()
 	name, argv, _ := agentOnThePath(t, name)
-	id, events := writeAndCommit(t, name, argv, repo)
-	t.Logf("%s opened session %s in %s", name, id, repo)
-	answer := loadAndAsk(t, name, argv, repo, id, integrationAsk)
+	id, model, events := writeAndCommit(t, name, argv, repo)
+	t.Logf("%s opened session %s (model %q) in %s", name, id, model, repo)
+	answer, loadedModel := loadAndAsk(t, name, argv, repo, id, integrationAsk)
+	if loadedModel != "" {
+		model = loadedModel
+	}
 	if !strings.Contains(strings.ToLower(answer), integrationWord) {
 		t.Errorf("the loaded session answered %q, and %s holds %q", answer, integrationFile, integrationWord)
 	}
-	return id, events
+	return id, model, events
 }
 
 // verifyAgent keeps the ACP launch and session-load assertion apart from the
@@ -172,27 +175,27 @@ func verifyAgent(
 	t *testing.T,
 	name string,
 	inspect func(*testing.T, []Event),
-	resume func(*testing.T, string, string),
+	resume func(*testing.T, string, string, string),
 ) {
 	t.Helper()
 	repo := integrationRepo(t)
-	var id string
+	var id, model string
 	if !t.Run("ACP launch and session load", func(t *testing.T) {
 		var events []Event
-		id, events = driveASession(t, name, repo)
+		id, model, events = driveASession(t, name, repo)
 		inspect(t, events)
 	}) {
 		return
 	}
 	t.Run("terminal resume", func(t *testing.T) {
-		resume(t, repo, id)
+		resume(t, repo, id, model)
 	})
 }
 
 // resumeArgv expands the registry command exactly as dg chat does. The
 // caller may append only flags or a prompt that turn the terminal program
 // into a finite integration test.
-func resumeArgv(t *testing.T, name, id string) []string {
+func resumeArgv(t *testing.T, name, id, model string) []string {
 	t.Helper()
 	_, _, resume := agentOnThePath(t, name)
 	if len(resume) == 0 {
@@ -200,9 +203,23 @@ func resumeArgv(t *testing.T, name, id string) []string {
 	}
 	argv := make([]string, 0, len(resume))
 	cache := t.TempDir()
-	for _, arg := range resume {
-		arg = strings.ReplaceAll(arg, "{session}", id)
-		argv = append(argv, strings.ReplaceAll(arg, "{project_cache}", cache))
+	replacer := strings.NewReplacer(
+		"{session}", id,
+		"{project_cache}", cache,
+		"{model}", model,
+	)
+	for i := 0; i < len(resume); i++ {
+		arg := resume[i]
+		if model == "" {
+			if strings.Contains(arg, "{model}") {
+				continue
+			}
+			if strings.HasPrefix(arg, "-") && i+1 < len(resume) && resume[i+1] == "{model}" {
+				i++
+				continue
+			}
+		}
+		argv = append(argv, replacer.Replace(arg))
 	}
 	return argv
 }
@@ -210,11 +227,11 @@ func resumeArgv(t *testing.T, name, id string) []string {
 // resumeAndRecall runs the registry's terminal resume command and asks for a
 // word held only in the session. extra holds the agent-specific flags that
 // make the terminal command answer once and exit.
-func resumeAndRecall(t *testing.T, name, repo, id string, extra ...string) {
+func resumeAndRecall(t *testing.T, name, repo, id, model string, extra ...string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), integrationTurn)
 	defer cancel()
-	argv := resumeArgv(t, name, id)
+	argv := resumeArgv(t, name, id, model)
 	argv = append(argv, extra...)
 	argv = append(argv, integrationRecall)
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
@@ -295,11 +312,11 @@ func terminalText(p []byte) string {
 // positional prompt. The other kind is typed after a short startup delay;
 // prompt and Enter are separate writes because TUIs otherwise treat both as
 // pasted text rather than a submitted prompt.
-func resumeAndRecallInPTY(t *testing.T, name, repo, id, confirm string, promptArgument bool, extra ...string) {
+func resumeAndRecallInPTY(t *testing.T, name, repo, id, model, confirm string, promptArgument bool, extra ...string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), integrationTurn)
 	defer cancel()
-	argv := append(resumeArgv(t, name, id), extra...)
+	argv := append(resumeArgv(t, name, id, model), extra...)
 	if promptArgument {
 		argv = append(argv, integrationRecall)
 	}
@@ -398,8 +415,8 @@ func TestIntegrationClaudeTakesASessionFromStartToTheTerminal(t *testing.T) {
 		if !allowed(events) {
 			t.Errorf("the turn allowed no permission, and the policy allows every tool: %v", permissions(events))
 		}
-	}, func(t *testing.T, repo, id string) {
-		resumeAndRecall(t, "claude", repo, id, "-p")
+	}, func(t *testing.T, repo, id, model string) {
+		resumeAndRecall(t, "claude", repo, id, model, "-p")
 	})
 }
 
@@ -438,10 +455,10 @@ func TestIntegrationCodexTakesASessionFromStartToTheTerminal(t *testing.T) {
 	verifyAgent(t, "codex", func(t *testing.T, events []Event) {
 		asked := permissions(events)
 		t.Logf("codex asked delegator to answer %d permissions: %v", len(asked), asked)
-	}, func(t *testing.T, repo, id string) {
+	}, func(t *testing.T, repo, id, model string) {
 		// The repository is made by this test, so the PTY accepts the trust
 		// dialog's default before Codex runs the positional recall prompt.
-		resumeAndRecallInPTY(t, "codex", repo, id, "Trust and continue", true, "--no-alt-screen")
+		resumeAndRecallInPTY(t, "codex", repo, id, model, "Trust and continue", true, "--no-alt-screen")
 	})
 }
 
@@ -452,8 +469,8 @@ func TestIntegrationGooseTakesASessionFromStartToTheTerminal(t *testing.T) {
 	verifyAgent(t, "goose", func(t *testing.T, events []Event) {
 		asked := permissions(events)
 		t.Logf("goose asked delegator to answer %d permissions: %v", len(asked), asked)
-	}, func(t *testing.T, repo, id string) {
-		resumeAndRecallInPTY(t, "goose", repo, id, "", false)
+	}, func(t *testing.T, repo, id, model string) {
+		resumeAndRecallInPTY(t, "goose", repo, id, model, "", false)
 	})
 }
 
@@ -463,7 +480,7 @@ func TestIntegrationGooseTakesASessionFromStartToTheTerminal(t *testing.T) {
 // does not accept an ACP session id, so the registry has no resume command.
 func TestIntegrationCursorTakesASessionFromStartToLoad(t *testing.T) {
 	repo := integrationRepo(t)
-	_, events := driveASession(t, "cursor", repo)
+	_, _, events := driveASession(t, "cursor", repo)
 	asked := permissions(events)
 	t.Logf("cursor asked delegator to answer %d permissions: %v", len(asked), asked)
 }
@@ -479,8 +496,8 @@ func TestIntegrationOpenCodeTakesASessionFromStartToTheTerminal(t *testing.T) {
 	verifyAgent(t, "opencode", func(t *testing.T, events []Event) {
 		asked := permissions(events)
 		t.Logf("opencode asked delegator to answer %d permissions: %v", len(asked), asked)
-	}, func(t *testing.T, repo, id string) {
-		resumeAndRecall(t, "opencode", repo, id, "run")
+	}, func(t *testing.T, repo, id, model string) {
+		resumeAndRecall(t, "opencode", repo, id, model, "run")
 	})
 }
 
@@ -490,8 +507,8 @@ func TestIntegrationOpenCodeTakesASessionFromStartToTheTerminal(t *testing.T) {
 func TestIntegrationGitHubCopilotTakesASessionFromStartToTheTerminal(t *testing.T) {
 	verifyAgent(t, "github-copilot", func(t *testing.T, events []Event) {
 		t.Logf("github-copilot asked delegator to answer %d permissions: %v", len(permissions(events)), permissions(events))
-	}, func(t *testing.T, repo, id string) {
-		resumeAndRecall(t, "github-copilot", repo, id, "--allow-all-tools", "-p")
+	}, func(t *testing.T, repo, id, model string) {
+		resumeAndRecall(t, "github-copilot", repo, id, model, "--allow-all-tools", "-p")
 	})
 }
 
@@ -502,8 +519,8 @@ func TestIntegrationPiTakesASessionFromStartToTheTerminal(t *testing.T) {
 	verifyAgent(t, "pi", func(t *testing.T, events []Event) {
 		asked := permissions(events)
 		t.Logf("pi asked delegator to answer %d permissions: %v", len(asked), asked)
-	}, func(t *testing.T, repo, id string) {
-		resumeAndRecall(t, "pi", repo, id, "-p")
+	}, func(t *testing.T, repo, id, model string) {
+		resumeAndRecall(t, "pi", repo, id, model, "-p")
 	})
 }
 
@@ -514,7 +531,7 @@ func TestIntegrationAntigravityTakesASessionFromStartToTheTerminal(t *testing.T)
 	verifyAgent(t, "antigravity", func(t *testing.T, events []Event) {
 		asked := permissions(events)
 		t.Logf("antigravity asked delegator to answer %d permissions: %v", len(asked), asked)
-	}, func(t *testing.T, repo, id string) {
-		resumeAndRecall(t, "antigravity", repo, id, "-p")
+	}, func(t *testing.T, repo, id, model string) {
+		resumeAndRecall(t, "antigravity", repo, id, model, "-p")
 	})
 }

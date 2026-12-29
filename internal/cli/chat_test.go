@@ -665,3 +665,198 @@ func TestChatRefusesSessionWithoutRun(t *testing.T) {
 		t.Errorf("started %v, want nothing", record.argv)
 	}
 }
+
+func saveAgentResume(t *testing.T, s *store.Store, name string, resume []string) {
+	t.Helper()
+	if err := s.SaveAgent(store.Agent{
+		Name:   name,
+		Argv:   []string{name + "-acp"},
+		Resume: resume,
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func recordRunModel(t *testing.T, s *store.Store, ticketID int64, session, model string) {
+	t.Helper()
+	r, err := s.Run(ticketID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RecordSession(r.ID, session, model); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestChatExpandsRecordedModel(t *testing.T) {
+	tests := []struct {
+		name   string
+		resume []string
+		want   func(session string) []string
+	}{
+		{
+			name:   "standalone placeholder",
+			resume: []string{"my-claude", "--resume", "{session}", "--model", "{model}"},
+			want: func(session string) []string {
+				return []string{"my-claude", "--resume", session, "--model", "model-v1"}
+			},
+		},
+		{
+			name:   "inline placeholder",
+			resume: []string{"my-claude", "--resume={session}", "--model={model}"},
+			want:   func(session string) []string { return []string{"my-claude", "--resume=" + session, "--model=model-v1"} },
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dataDir := t.TempDir()
+			ticketID, repo, session := chattableTicket(t, dataDir)
+			s := testfix.OpenStore(t, dataDir)
+			saveAgentResume(t, s, "claude", tc.resume)
+			recordRunModel(t, s, ticketID, session, "model-v1")
+			record := useChat(t, "true")
+
+			if _, err := runIn(t, dataDir, repo, "chat", fmt.Sprint(ticketID)); err != nil {
+				t.Fatal(err)
+			}
+
+			want := tc.want(session)
+			if !slices.Equal(record.argv, want) {
+				t.Errorf("argv = %v, want %v", record.argv, want)
+			}
+		})
+	}
+}
+
+func TestChatModelFlagOverridesRecordedModel(t *testing.T) {
+	tests := []struct {
+		name   string
+		resume []string
+		want   func(session string) []string
+	}{
+		{
+			name:   "standalone placeholder",
+			resume: []string{"my-claude", "--resume", "{session}", "--model", "{model}"},
+			want: func(session string) []string {
+				return []string{"my-claude", "--resume", session, "--model", "model-v2"}
+			},
+		},
+		{
+			name:   "inline placeholder",
+			resume: []string{"my-claude", "--resume={session}", "--model={model}"},
+			want:   func(session string) []string { return []string{"my-claude", "--resume=" + session, "--model=model-v2"} },
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dataDir := t.TempDir()
+			ticketID, repo, session := chattableTicket(t, dataDir)
+			s := testfix.OpenStore(t, dataDir)
+			saveAgentResume(t, s, "claude", tc.resume)
+			recordRunModel(t, s, ticketID, session, "model-v1")
+			record := useChat(t, "true")
+
+			if _, err := runIn(t, dataDir, repo, "chat", fmt.Sprint(ticketID), "--model", "model-v2"); err != nil {
+				t.Fatal(err)
+			}
+
+			want := tc.want(session)
+			if !slices.Equal(record.argv, want) {
+				t.Errorf("argv = %v, want %v", record.argv, want)
+			}
+		})
+	}
+}
+
+func TestChatOmitsModelPlaceholderWhenModelIsEmpty(t *testing.T) {
+	tests := []struct {
+		name    string
+		resume  []string
+		session string
+		want    []string
+	}{
+		{
+			name:   "long flag and standalone placeholder",
+			resume: []string{"my-claude", "--resume", "{session}", "--model", "{model}"},
+			want:   []string{"my-claude", "--resume", "session-of-the-run"},
+		},
+		{
+			name:   "short flag and standalone placeholder",
+			resume: []string{"my-claude", "-m", "{model}", "--resume", "{session}"},
+			want:   []string{"my-claude", "--resume", "session-of-the-run"},
+		},
+		{
+			name:   "inline flag placeholder",
+			resume: []string{"my-claude", "--model={model}", "--resume={session}"},
+			want:   []string{"my-claude", "--resume=session-of-the-run"},
+		},
+		{
+			name:    "standalone placeholder after non-flag token",
+			resume:  []string{"my-claude", "--resume", "{session}", "{model}"},
+			session: "-session-starting-with-dash",
+			want:    []string{"my-claude", "--resume", "-session-starting-with-dash"},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dataDir := t.TempDir()
+			ticketID, repo, session := chattableTicket(t, dataDir)
+			s := testfix.OpenStore(t, dataDir)
+			saveAgentResume(t, s, "claude", tc.resume)
+			if tc.session != "" {
+				session = tc.session
+			}
+			recordRunModel(t, s, ticketID, session, "")
+			record := useChat(t, "true")
+
+			if _, err := runIn(t, dataDir, repo, "chat", fmt.Sprint(ticketID)); err != nil {
+				t.Fatal(err)
+			}
+
+			if !slices.Equal(record.argv, tc.want) {
+				t.Errorf("argv = %v, want %v", record.argv, tc.want)
+			}
+		})
+	}
+}
+
+func TestChatRejectsEmptyModelFlag(t *testing.T) {
+	dataDir := t.TempDir()
+	ticketID, repo, _ := chattableTicket(t, dataDir)
+	record := useChat(t, "true")
+
+	_, err := runIn(t, dataDir, repo, "chat", fmt.Sprint(ticketID), "--model", "")
+	if err == nil {
+		t.Fatal("dg chat accepted an empty --model")
+	}
+	if !strings.Contains(err.Error(), "--model") {
+		t.Errorf("error = %q, want --model in it", err)
+	}
+	if record.argv != nil {
+		t.Errorf("started %v, want nothing", record.argv)
+	}
+}
+
+func TestChatRefusesModelFlagWithoutPlaceholder(t *testing.T) {
+	dataDir := t.TempDir()
+	ticketID, repo, session := chattableTicket(t, dataDir)
+	s := testfix.OpenStore(t, dataDir)
+	recordRunModel(t, s, ticketID, session, "model-v1")
+	record := useChat(t, "true")
+
+	_, err := runIn(t, dataDir, repo, "chat", fmt.Sprint(ticketID), "--model", "model-v2")
+	if err == nil {
+		t.Fatal("dg chat accepted --model for an agent without {model} in resume_argv")
+	}
+	if !strings.Contains(err.Error(), "claude") || !strings.Contains(err.Error(), "--model") {
+		t.Errorf("error = %q, want agent name and --model in it", err)
+	}
+	if record.argv != nil {
+		t.Errorf("started %v, want nothing", record.argv)
+	}
+	ticket := testfix.ReadTicket(t, dataDir, ticketID)
+	cacheDir := run.ProjectCachePath(dataDir, ticket.Project.ID)
+	if _, statErr := os.Stat(cacheDir); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf("project cache %s exists after refusal (stat err: %v)", cacheDir, statErr)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -42,7 +43,7 @@ func chatCmd(argv []string, dir string) *exec.Cmd {
 // command and original worktree. With no ID, it selects the project's first
 // ready ticket, as show and accept do.
 func chatCommand(dataDir *string, workDir string, cfg *config.Config) *cobra.Command {
-	var projectDir string
+	var projectDir, model string
 	cmd := &cobra.Command{
 		Use:   "chat [id]",
 		Short: "Continue a ticket's agent session.",
@@ -53,10 +54,14 @@ func chatCommand(dataDir *string, workDir string, cfg *config.Config) *cobra.Com
 			"This causes Delegator to show that the ticket has failed while it is still actually running. " +
 			"However, when the run has completed successfully, the ticket will move to the Ready bucket.",
 		Example: `  dg ticket chat 42
+  dg ticket chat 42 --model model-v2
   dg ticket chat
   dg ticket chat --project ../api`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.Flags().Changed("model") && model == "" {
+				return fmt.Errorf("--model must be a model ID")
+			}
 			var argv []string
 			var worktree, cacheDir string
 			err := withStore(*dataDir, cfg, func(s *store.Store) error {
@@ -64,7 +69,7 @@ func chatCommand(dataDir *string, workDir string, cfg *config.Config) *cobra.Com
 				if err != nil {
 					return err
 				}
-				argv, worktree, cacheDir, err = resumeOf(s, *dataDir, id)
+				argv, worktree, cacheDir, err = resumeOf(s, *dataDir, id, model)
 				return err
 			})
 			if err != nil {
@@ -79,6 +84,8 @@ func chatCommand(dataDir *string, workDir string, cfg *config.Config) *cobra.Com
 	}
 	cmd.Flags().StringVar(&projectDir, "project", "",
 		"select the project whose first ready ticket to continue when ID is omitted (default: current working directory)")
+	cmd.Flags().StringVar(&model, "model", "",
+		"model ID to use when resuming the session")
 	return rpcOperationCommand("chat", cmd)
 }
 
@@ -109,10 +116,13 @@ func availability(err error) (bool, string, error) {
 	return true, "", nil
 }
 
-// resumption is what continuing a conversation needs: the session the agent
-// reported, the worktree its run worked in, the command of the agent that
-// opens a session, and the project whose cache that command names.
+// resumption is what continuing a conversation needs: the agent and recorded
+// model of the run, the session the agent reported, the worktree its run
+// worked in, the command of the agent that opens a session, and the project
+// whose cache that command names.
 type resumption struct {
+	agent    string
+	model    string
 	session  string
 	worktree string
 	resume   []string
@@ -155,6 +165,8 @@ func resumable(s *store.Store, dataDir string, id int64) (resumption, error) {
 		return resumption{}, refuse("agent %q does not support resuming chat sessions", r.Agent)
 	}
 	return resumption{
+		agent:    r.Agent,
+		model:    r.Model,
 		session:  ticket.Session,
 		worktree: worktree,
 		resume:   agent.Resume,
@@ -182,22 +194,56 @@ func chatApplicable(ticket store.Ticket) bool {
 }
 
 // resumeOf returns resume arguments, the worktree, and the project cache of a
-// ticket whose conversation can continue.
-func resumeOf(s *store.Store, dataDir string, id int64) ([]string, string, string, error) {
+// ticket whose conversation can continue. When modelOverride is non-empty it
+// replaces the run's recorded model and requires a {model} placeholder in the
+// agent's resume command.
+func resumeOf(s *store.Store, dataDir string, id int64, modelOverride string) ([]string, string, string, error) {
 	target, err := resumable(s, dataDir, id)
 	if err != nil {
 		return nil, "", "", err
+	}
+	hasModel := slices.ContainsFunc(target.resume, func(arg string) bool {
+		return strings.Contains(arg, "{model}")
+	})
+	if modelOverride != "" && !hasModel {
+		return nil, "", "", fmt.Errorf("agent %q does not support --model when resuming chat sessions", target.agent)
+	}
+	effectiveModel := target.model
+	if modelOverride != "" {
+		effectiveModel = modelOverride
 	}
 	cacheDir, err := run.ProjectCache(dataDir, target.project)
 	if err != nil {
 		return nil, "", "", fmt.Errorf("prepare the project cache: %w", err)
 	}
-	argv := make([]string, 0, len(target.resume))
-	for _, arg := range target.resume {
-		arg = strings.ReplaceAll(arg, "{session}", target.session)
-		argv = append(argv, strings.ReplaceAll(arg, "{project_cache}", cacheDir))
+	return expandResume(target.resume, target.session, cacheDir, effectiveModel), target.worktree, cacheDir, nil
+}
+
+// expandResume substitutes {session}, {project_cache}, and {model} in a
+// resume command template. When model is empty, any {model} placeholder token
+// is omitted, along with an immediately preceding option flag for a standalone
+// {model} argument.
+func expandResume(template []string, session, cacheDir, model string) []string {
+	argv := make([]string, 0, len(template))
+	replacer := strings.NewReplacer(
+		"{session}", session,
+		"{project_cache}", cacheDir,
+		"{model}", model,
+	)
+	for i := 0; i < len(template); i++ {
+		arg := template[i]
+		if model == "" {
+			if strings.Contains(arg, "{model}") {
+				continue
+			}
+			if strings.HasPrefix(arg, "-") && i+1 < len(template) && template[i+1] == "{model}" {
+				i++
+				continue
+			}
+		}
+		argv = append(argv, replacer.Replace(arg))
 	}
-	return argv, target.worktree, cacheDir, nil
+	return argv
 }
 
 // noSession explains a ticket that holds no conversation to continue. A run
